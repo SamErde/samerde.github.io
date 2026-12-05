@@ -78,6 +78,13 @@ const config = {
         theme: {customCss: require.resolve('./src/css/custom.css')},
         blog: {
           routeBasePath: '/',
+          async processBlogPosts({blogPosts}) {
+            if (process.env.NODE_ENV === 'production') {
+              const {generateSocialCards} = await import('./scripts/generate-og-images.mjs');
+              await generateSocialCards(blogPosts);
+            }
+            return blogPosts;
+          },
           blogTitle: 'Day 3 Bits',
           blogDescription: rssDescription,
           blogSidebarCount: 0,

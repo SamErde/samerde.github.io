@@ -1,14 +1,13 @@
 import React from 'react';
 import {PageMetadata} from '@docusaurus/theme-common';
 import {useBlogPost} from '@docusaurus/plugin-content-blog/client';
+import {socialCardPath} from '@site/src/socialCardPath.mjs';
 
 export default function Metadata() {
   const {metadata} = useBlogPost();
   const {title, description, permalink, frontMatter, date, authors, tags} =
     metadata;
-  const image =
-    frontMatter.social_image ||
-    '/assets/img/og/posts/' + permalink.replace(/^\/|\/$/g, '') + '.png';
+  const image = frontMatter.social_image || socialCardPath(permalink);
   return (
     <PageMetadata
       title={frontMatter.title_meta || title}

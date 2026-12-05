@@ -32,7 +32,7 @@ export default function BlogListPage(props) {
         )}
         <section className="journal">
           {home ? <h2>Recent writing</h2> : <h1>Earlier writing</h1>}
-          <BlogPostItems items={items} />
+          <BlogPostItems items={items} titleHeading={home ? 'h3' : 'h2'} />
           <BlogListPaginator metadata={metadata} />
         </section>
       </main>

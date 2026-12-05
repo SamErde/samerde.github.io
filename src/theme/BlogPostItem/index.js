@@ -3,7 +3,7 @@ import Link from '@docusaurus/Link';
 import {useBlogPost} from '@docusaurus/plugin-content-blog/client';
 import Original from '@theme-original/BlogPostItem';
 
-export default function BlogPostItem(props) {
+export default function BlogPostItem({titleHeading: TitleHeading = 'h2', ...props}) {
   const {metadata, isBlogPostPage} = useBlogPost();
   const {frontMatter, title, permalink, description, date, tags} = metadata;
   if (isBlogPostPage)
@@ -30,11 +30,15 @@ export default function BlogPostItem(props) {
               timeZone: 'UTC',
             }).format(new Date(date))}
           </time>
-          {tags[0] && <> · {tags[0].label}</>}
+          {tags.map((tag) => (
+            <React.Fragment key={tag.permalink}>
+              {' · '}<Link to={tag.permalink}>{tag.label}</Link>
+            </React.Fragment>
+          ))}
         </div>
-        <h3>
+        <TitleHeading className="entry-title">
           <Link to={permalink}>{title}</Link>
-        </h3>
+        </TitleHeading>
         <p>{description}</p>
       </div>
       {thumb && (
