@@ -4,11 +4,10 @@ description: 'See which extensions each VS Code profile has, edit your PowerShel
 slug: '/2026-12-05-introducing-personas/'
 date: '2026-12-05'
 authors: [samerde]
-tags: [powershell]
-image: 'https://day3bits.com/assets/img/banners/personas-blog-hero.png'
+tags: [development, powershell, git, productivity]
+image: '/assets/img/banners/personas-blog-hero.png'
+image_alt: 'One developer. Many personas. Manage your VS Code profiles, PowerShell profiles, and Git identity in one place.'
 ---
-
-![One developer. Many personas. Manage your VS Code profiles, PowerShell profiles, and Git identity in one place.](pathname:///assets/img/banners/personas-blog-hero.png)
 
 If you use more than one VS Code profile, you've probably asked yourself this question: which of my profiles already has this extension? VS Code only shows one profile's extensions at a time, so I used to answer it by switching profiles, scrolling through the extensions view, and trying to remember what I'd seen in the last one...over and over again!
 
