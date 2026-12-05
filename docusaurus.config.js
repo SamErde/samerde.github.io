@@ -8,12 +8,12 @@ const joinPathPost = '/2024-12-09-Revisiting-Join-Path-in-PowerShell/';
 const blogRedirects = [
   {
     from: '/2026-01-26-setting-up-your-powershell-development-environment-part-1-copy/',
-    to: '/2026-01-26-setting-up-your-powershell-development-environment-part-1/',
+    to: '/2026-01-26-setting-up-your-powershell-development-environment-part-1/'
   },
   {
     from: '/2026-03-18-new-microsoft-graph-soverign-cloud-partner-environments/',
-    to: '/2026-03-18-new-microsoft-graph-sovereign-cloud-partner-environments/',
-  },
+    to: '/2026-03-18-new-microsoft-graph-sovereign-cloud-partner-environments/'
+  }
 ];
 // On a case-insensitive checkout this URL already resolves to the article.
 try {

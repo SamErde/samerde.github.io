@@ -23,7 +23,7 @@
     "@resvg/resvg-js": "^2.6.2",
     "audit-ci": "7.1.0",
     "gray-matter": "^4.0.3",
-    "satori": "^0.64.3"
+    "satori": "0.64.3"
   },
   "overrides": {
     "@docusaurus/core": {

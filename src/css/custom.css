@@ -159,7 +159,7 @@
   line-height: 1.75;
 }
 
-@media (max-width: 650px) {
+@media (width <= 650px) {
   .masthead,
   .journal {
     padding: 2rem 1.15rem;

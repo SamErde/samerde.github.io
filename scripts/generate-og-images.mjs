@@ -19,8 +19,7 @@ import {
 } from 'fs';
 import {join, extname, basename, resolve, dirname} from 'path';
 import {fileURLToPath} from 'url';
-import {readFile, realpath} from 'node:fs/promises';
-import {sep} from 'node:path';
+import {readCoverImage} from './read-cover-image.mjs';
 import matter from 'gray-matter';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -302,19 +301,7 @@ async function main() {
       const tags = Array.isArray(fm.tags) ? fm.tags.map(String) : [];
       const description = typeof fm.description === 'string' ? fm.description : '';
 
-      let cover;
-      if (fm.image && !fm.social_image) {
-        if (!fm.image.startsWith('/assets/img/') || /\\|\.\./.test(fm.image)) {
-          throw new Error('Expected a cover image under /assets/img/');
-        }
-        const mime = {'.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png'}[extname(fm.image).toLowerCase()];
-        if (!mime) throw new Error('Expected a PNG or JPEG cover image: ' + fm.image);
-        const imageRoot = await realpath(join(ROOT, 'static/assets/img'));
-        const source = await realpath(join(ROOT, 'static', fm.image));
-        if (!source.startsWith(imageRoot + sep)) throw new Error('Cover is outside static/assets/img');
-        const bytes = await readFile(source);
-        cover = 'data:' + mime + ';base64,' + bytes.toString('base64');
-      }
+      const cover = fm.image && !fm.social_image ? await readCoverImage(fm.image) : undefined;
       const element = buildElement(fm.title, description, tags, cover);
       const svg = await satori(element, {width: OG_WIDTH, height: OG_HEIGHT, fonts});
       const resvg = new Resvg(svg, {fitTo: {mode: 'width', value: OG_WIDTH}});
