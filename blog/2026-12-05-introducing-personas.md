@@ -22,8 +22,8 @@ There had to be an easier way, so I built one! I'm excited to share **Personas**
 Click to [download Personas](https://marketplace.visualstudio.com/items?itemName=SamErde.personas) right away and try it out!
 
 <p>
-  <a href="/assets/img/content/personas-overview.png"><img src="/assets/img/content/personas-overview.png" alt="The Personas sidebar beside the Extension Matrix in a dark theme, comparing five VS Code profiles" width="49%" /></a>
-  <a href="/assets/img/content/personas-overview-light.png"><img src="/assets/img/content/personas-overview-light.png" alt="The same Personas sidebar and Extension Matrix in a light theme" width="49%" /></a>
+  <a href="pathname:///assets/img/content/personas-overview.png"><img src="/assets/img/content/personas-overview.png" alt="The Personas sidebar beside the Extension Matrix in a dark theme, comparing five VS Code profiles" width="49%" /></a>
+  <a href="pathname:///assets/img/content/personas-overview-light.png"><img src="/assets/img/content/personas-overview-light.png" alt="The same Personas sidebar and Extension Matrix in a light theme" width="49%" /></a>
 </p>
 
 *Select either screenshot to open it full size.*
@@ -132,7 +132,7 @@ Once the list gets long, you can search by name, ID, or publisher, filter by cat
 
 There are a few additional hidden gems:
 
-- A **Current workspace** column shows whether each extension is enabled in the folder or workspace you have open.
+- A **Current workspace** column shows which extensions are running in the folder or workspace you have open. If an installed extension isn't running, Personas can't tell you why.
 - **Orphaned extensions**, which are still on disk but no longer in any profile, can be reviewed and moved to the Trash.
 - An experimental **Apply to all profiles** action marks an extension the way VS Code's own **Apply Extension to all Profiles** option does, with the native flow always available beside it.
 - The matrix follows your VS Code theme, including high contrast, and works fully from the keyboard and with screen readers.
