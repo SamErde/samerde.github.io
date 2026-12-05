@@ -245,13 +245,15 @@ function buildElement(title, description, tags, cover) {
 }
 
 export async function generateSocialCards(blogPosts) {
-  const {default: satori} = await import('satori');
-  const {Resvg} = await import('@resvg/resvg-js');
-  const fonts = await loadFonts();
+  let context = 'during renderer setup';
+  try {
+    const {default: satori} = await import('satori');
+    const {Resvg} = await import('@resvg/resvg-js');
+    const fonts = await loadFonts();
 
-  for (const {metadata} of blogPosts) {
-    const {permalink, title, description, tags, frontMatter} = metadata;
-    try {
+    for (const {metadata} of blogPosts) {
+      const {permalink, title, description, tags, frontMatter} = metadata;
+      context = 'for ' + permalink;
       const cover = frontMatter.image && !frontMatter.social_image
         ? await readCoverImage(frontMatter.image)
         : undefined;
@@ -263,8 +265,8 @@ export async function generateSocialCards(blogPosts) {
       mkdirSync(dirname(output), {recursive: true});
       // eslint-disable-next-line security/detect-non-literal-fs-filename -- The validated permalink selects the generated PNG.
       writeFileSync(output, png);
-    } catch (cause) {
-      throw new Error("Failed to generate social card for " + permalink, {cause});
     }
+  } catch (error) {
+    throw new Error('Failed to generate social card ' + context, {cause: error});
   }
 }
