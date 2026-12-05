@@ -1,11 +1,13 @@
 ---
+image: '/assets/img/banners/jadon-kelly-zCnOv_jlbiw-unsplash-cropped.jpg'
+thumbnail_image: '/assets/img/thumbnails/jadon-kelly-zCnOv_jlbiw-unsplash.jpg'
+social_image: '/assets/img/social/Using-Obsolete-Parameters-In-PowerShell.png'
 title: 'Using Obsolete Parameters in PowerShell'
 description: 'How to deprecate a parameter in your PowerShell functions without breaking existing scripts.'
 slug: '/2025-02-17-using-obsolete-parameters-in-powershell/'
 date: '2025-02-17'
 authors: [samerde]
 tags: [powershell, scripting]
-image: 'https://day3bits.com/assets/img/social/Using-Obsolete-Parameters-In-PowerShell.png'
 ---
 
 <!-- markdownlint-disable no-inline-html -->

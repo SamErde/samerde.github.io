@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "scripts": {
-    "build": "node scripts/generate-og-images.mjs && docusaurus build && node scripts/copy-feed.js",
+    "build": "node scripts/generate-og-images.mjs && docusaurus build && node scripts/copy-feed.js && node scripts/write-blog-redirects.mjs",
     "clear": "docusaurus clear",
     "deploy": "docusaurus deploy",
     "serve": "docusaurus serve",

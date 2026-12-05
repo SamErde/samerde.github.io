@@ -1,4 +1,6 @@
 ---
+image: '/assets/img/banners/ken-suarez-4IxPVkFGJGI-unsplash.jpg'
+thumbnail_image: '/assets/img/thumbnails/ken-suarez-4IxPVkFGJGI-unsplash.jpg'
 title: 'Microsoft Graph Updates for New Sovereign Cloud Partner Environments'
 description: 'Microsoft is building new national partner cloud environments and has updated the Graph PowerShell module to support them.'
 slug: '/2026-03-18-new-microsoft-graph-sovereign-cloud-partner-environments/'

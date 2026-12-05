@@ -112,7 +112,7 @@ async function loadFonts() {
 
 // ─── OG image element tree ────────────────────────────────────────────────────
 
-function buildElement(title, description, tags) {
+function buildElement(title, description, tags, cover) {
   const accent = accentForTags(tags);
   const displayTags = tags.slice(0, 4);
   const shortDesc =
@@ -125,15 +125,18 @@ function buildElement(title, description, tags) {
     props: {
       style: {
         display: 'flex',
-        flexDirection: 'column',
+        flexDirection: cover ? 'row' : 'column',
         width: `${OG_WIDTH}px`,
         height: `${OG_HEIGHT}px`,
         backgroundColor: '#0d1117',
         fontFamily: 'Inter',
       },
       children: [
-        // Top accent bar
-        {
+        // A photo alongside the text, or a colored rule above it.
+        cover ? {
+          type: 'img',
+          props: {src: cover, style: {width: 365, height: OG_HEIGHT, objectFit: 'cover'}},
+        } : {
           type: 'div',
           props: {
             style: {
@@ -297,7 +300,17 @@ async function main() {
       const tags = Array.isArray(fm.tags) ? fm.tags.map(String) : [];
       const description = typeof fm.description === 'string' ? fm.description : '';
 
-      const element = buildElement(fm.title, description, tags);
+      let cover;
+      if (fm.image && !fm.social_image) {
+        if (!fm.image.startsWith('/assets/img/') || /\\|\.\./.test(fm.image)) {
+          throw new Error('Expected a cover image under /assets/img/');
+        }
+        const mime = {'.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png'}[extname(fm.image).toLowerCase()];
+        if (!mime) throw new Error('Expected a PNG or JPEG cover image: ' + fm.image);
+        const bytes = readFileSync(join(ROOT, 'static', fm.image));
+        cover = 'data:' + mime + ';base64,' + bytes.toString('base64');
+      }
+      const element = buildElement(fm.title, description, tags, cover);
       const svg = await satori(element, {width: OG_WIDTH, height: OG_HEIGHT, fonts});
       const resvg = new Resvg(svg, {fitTo: {mode: 'width', value: OG_WIDTH}});
       const png = resvg.render().asPng();
@@ -306,6 +319,7 @@ async function main() {
       console.log(`  ✓  ${slug}.png`);
       ok++;
     } catch (err) {
+      process.exitCode = 1;
       console.error(`  ✗  ${file}: ${err.message}`);
     }
   }

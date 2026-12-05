@@ -1,11 +1,13 @@
 ---
+image: '/assets/img/banners/jens-lelie-paths-u0vgcIOQG08-medium.jpg'
+thumbnail_image: '/assets/img/thumbnails/jens-lelie-paths-u0vgcIOQG08-th.jpg'
+social_image: '/assets/img/social/revisiting-join-path-in-powershell.png'
 title: 'Revisiting Join-Path in PowerShell'
 description: 'Tips for using Join-Path in backwards-compatible and cross-platform PowerShell scripts.'
 slug: '/2024-12-09-Revisiting-Join-Path-in-PowerShell/'
 date: '2024-12-09'
 authors: [samerde]
 tags: [powershell, scripting, dotnet]
-image: 'https://day3bits.com/assets/img/social/revisiting-join-path-in-powershell.png'
 ---
 
 Many people have already written about the benefits of using PowerShell's `Join-Path` cmdlet. Instead of repeating the details, let's review some of the less common tricks, and then look at the differences between Windows PowerShell 5.1 and newer versions of PowerShell.

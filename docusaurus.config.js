@@ -56,11 +56,12 @@ const config = {
       /** @type {import('@docusaurus/preset-classic').Options} */
       ({
         docs: false,
+        theme: {customCss: require.resolve('./src/css/custom.css')},
         blog: {
           routeBasePath: '/',
           blogTitle: 'Day 3 Bits',
           blogDescription: rssDescription,
-          blogSidebarCount: 10,
+          blogSidebarCount: 0,
           blogSidebarTitle: 'Recent posts',
           postsPerPage: 10,
           showReadingTime: true,
