@@ -251,16 +251,20 @@ export async function generateSocialCards(blogPosts) {
 
   for (const {metadata} of blogPosts) {
     const {permalink, title, description, tags, frontMatter} = metadata;
-    const cover = frontMatter.image && !frontMatter.social_image
-      ? await readCoverImage(frontMatter.image)
-      : undefined;
-    const element = buildElement(title, description, tags.map((tag) => tag.label), cover);
-    const svg = await satori(element, {width: OG_WIDTH, height: OG_HEIGHT, fonts});
-    const png = new Resvg(svg).render().asPng();
-    const output = join(ROOT, 'static', socialCardPath(permalink));
-    // eslint-disable-next-line security/detect-non-literal-fs-filename -- socialCardPath confines this path to the generated card directory.
-    mkdirSync(dirname(output), {recursive: true});
-    // eslint-disable-next-line security/detect-non-literal-fs-filename -- The validated permalink selects the generated PNG.
-    writeFileSync(output, png);
+    try {
+      const cover = frontMatter.image && !frontMatter.social_image
+        ? await readCoverImage(frontMatter.image)
+        : undefined;
+      const element = buildElement(title, description, tags.map((tag) => tag.label), cover);
+      const svg = await satori(element, {width: OG_WIDTH, height: OG_HEIGHT, fonts});
+      const png = new Resvg(svg).render().asPng();
+      const output = join(ROOT, 'static', socialCardPath(permalink));
+      // eslint-disable-next-line security/detect-non-literal-fs-filename -- socialCardPath confines this path to the generated card directory.
+      mkdirSync(dirname(output), {recursive: true});
+      // eslint-disable-next-line security/detect-non-literal-fs-filename -- The validated permalink selects the generated PNG.
+      writeFileSync(output, png);
+    } catch (cause) {
+      throw new Error("Failed to generate social card for " + permalink, {cause});
+    }
   }
 }
