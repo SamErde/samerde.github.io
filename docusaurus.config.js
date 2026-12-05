@@ -4,6 +4,24 @@ const lightCodeTheme = require('prism-react-renderer').themes.github;
 const darkCodeTheme = require('prism-react-renderer').themes.dracula;
 
 const siteUrl = 'https://day3bits.com';
+const joinPathPost = '/2024-12-09-Revisiting-Join-Path-in-PowerShell/';
+const blogRedirects = [
+  {
+    from: '/2026-01-26-setting-up-your-powershell-development-environment-part-1-copy/',
+    to: '/2026-01-26-setting-up-your-powershell-development-environment-part-1/'
+  },
+  {
+    from: '/2026-03-18-new-microsoft-graph-soverign-cloud-partner-environments/',
+    to: '/2026-03-18-new-microsoft-graph-sovereign-cloud-partner-environments/'
+  }
+];
+// On a case-insensitive checkout this URL already resolves to the article.
+try {
+  require.resolve('./blog/2024-12-09-revisiting-join-path-in-powershell.md');
+} catch (error) {
+  if (error.code !== 'MODULE_NOT_FOUND') throw error;
+  blogRedirects.push({from: joinPathPost.toLowerCase(), to: joinPathPost});
+}
 const rssDescription =
   "Notes about enterprise IT with a focus on automation, design, security, user experience. Sam's primary goal is to promote the growth of operational maturity through intentional growth and continuous improvement.";
 
@@ -49,6 +67,7 @@ const config = {
   },
   plugins: [
     'docusaurus-plugin-image-zoom',
+    ['@docusaurus/plugin-client-redirects', {redirects: blogRedirects}],
   ],
   presets: [
     [
@@ -56,11 +75,19 @@ const config = {
       /** @type {import('@docusaurus/preset-classic').Options} */
       ({
         docs: false,
+        theme: {customCss: require.resolve('./src/css/custom.css')},
         blog: {
           routeBasePath: '/',
+          async processBlogPosts({blogPosts}) {
+            if (process.env.NODE_ENV === 'production') {
+              const {generateSocialCards} = await import('./scripts/generate-og-images.mjs');
+              await generateSocialCards(blogPosts);
+            }
+            return blogPosts;
+          },
           blogTitle: 'Day 3 Bits',
           blogDescription: rssDescription,
-          blogSidebarCount: 10,
+          blogSidebarCount: 0,
           blogSidebarTitle: 'Recent posts',
           postsPerPage: 10,
           showReadingTime: true,

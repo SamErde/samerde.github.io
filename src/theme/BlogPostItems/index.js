@@ -5,6 +5,7 @@ import styles from './index.module.css';
 
 export default function BlogPostItems({
   items,
+  titleHeading = 'h2',
   component: BlogPostItemComponent = BlogPostItem,
 }) {
   return (
@@ -13,7 +14,7 @@ export default function BlogPostItems({
         <BlogPostProvider
           key={BlogPostContent.metadata.permalink}
           content={BlogPostContent}>
-          <BlogPostItemComponent />
+          <BlogPostItemComponent titleHeading={titleHeading} />
         </BlogPostProvider>
       ))}
     </div>

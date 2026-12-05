@@ -1,11 +1,13 @@
 ---
+image: '/assets/img/banners/ken-suarez-4IxPVkFGJGI-unsplash.jpg'
+thumbnail_image: '/assets/img/thumbnails/ken-suarez-4IxPVkFGJGI-unsplash.jpg'
+social_image: '/assets/img/social/M365-E5-Developer-SKU.png'
 title: 'Services Included with Microsoft 365 E5 Developer Subscriptions'
 description: 'What is currently included when you sign up for a Microsoft 365 E5 developer subscription?'
 slug: '/2024-03-21-services-included-in-microsoft-365-e5-developer-plan/'
 date: '2024-03-21'
 authors: [samerde]
 tags: [microsoft-365]
-image: 'https://day3bits.com/assets/img/social/M365-E5-Developer-SKU.png'
 ---
 
 Welcome back! Here's a quick hit that falls into the "make notes and share them" category.

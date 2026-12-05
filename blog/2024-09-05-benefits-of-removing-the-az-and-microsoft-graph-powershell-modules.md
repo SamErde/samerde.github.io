@@ -1,11 +1,13 @@
 ---
+image: '/assets/img/banners/samu-lopez-T6u10VL2kjo-unsplash.jpg'
+thumbnail_image: '/assets/img/thumbnails/samu-lopez-T6u10VL2kjo-unsplash.jpg'
+social_image: '/assets/img/social/removing-the-az-and-microsoft-graph-powershell-modules.png'
 title: 'The Benefits of Removing the Az and Microsoft.Graph PowerShell Modules'
 description: 'Save time and simplify your workspace by removing all unused PowerShell modules.'
 slug: '/2024-09-05-benefits-of-removing-the-az-and-microsoft-graph-powershell-modules/'
 date: '2024-09-05'
 authors: [samerde]
 tags: [powershell, scripting, azure, microsoft-graph]
-image: 'https://day3bits.com/assets/img/social/removing-the-az-and-microsoft-graph-powershell-modules.png'
 ---
 
 The Microsoft Graph SDK v2.23.0 was released today, and with it, the updated Microsoft Graph PowerShell module. You can use `Update-Module` or `Update-PSResource` to update this module, or you can try out my new [PSPReworkout](https://day3bits.com/PSPreworkout) module's `Update-AllTheThings` function.

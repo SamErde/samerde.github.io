@@ -92,3 +92,10 @@ kql:
   label: KQL
   permalink: /kql
   description: Kusto Query Language examples and detection logic.
+
+development:
+  label: Development
+git:
+  label: Git
+productivity:
+  label: Productivity

@@ -1,32 +1,19 @@
-/**
- * Pre-build script: generate Open Graph PNG images for every blog post.
- *
- * Usage (called automatically by the build script in package.json):
- *   node scripts/generate-og-images.mjs
- *
- * Outputs:  static/assets/img/og/posts/<slug>.png
- * Font cache: .og-font-cache/  (gitignored, downloaded once)
- *
- * Dependencies: satori, @resvg/resvg-js, gray-matter
- */
-
+/** Render Open Graph PNGs from the blog plugin's resolved post metadata. */
 import {
   readFileSync,
   writeFileSync,
   mkdirSync,
-  readdirSync,
   existsSync,
 } from 'fs';
-import {join, extname, basename, resolve, dirname} from 'path';
+import {join, basename, resolve, dirname} from 'path';
 import {fileURLToPath} from 'url';
-import matter from 'gray-matter';
+import {readCoverImage} from './read-cover-image.mjs';
+import {socialCardPath} from '../src/socialCardPath.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 const ROOT = resolve(__dirname, '..');
 
-const BLOG_DIR = join(ROOT, 'blog');
-const OUTPUT_DIR = join(ROOT, 'static', 'assets', 'img', 'og', 'posts');
 const FONT_CACHE_DIR = join(ROOT, '.og-font-cache');
 
 const OG_WIDTH = 1200;
@@ -112,7 +99,7 @@ async function loadFonts() {
 
 // ─── OG image element tree ────────────────────────────────────────────────────
 
-function buildElement(title, description, tags) {
+function buildElement(title, description, tags, cover) {
   const accent = accentForTags(tags);
   const displayTags = tags.slice(0, 4);
   const shortDesc =
@@ -125,15 +112,18 @@ function buildElement(title, description, tags) {
     props: {
       style: {
         display: 'flex',
-        flexDirection: 'column',
+        flexDirection: cover ? 'row' : 'column',
         width: `${OG_WIDTH}px`,
         height: `${OG_HEIGHT}px`,
         backgroundColor: '#0d1117',
         fontFamily: 'Inter',
       },
       children: [
-        // Top accent bar
-        {
+        // A photo alongside the text, or a colored rule above it.
+        cover ? {
+          type: 'img',
+          props: {src: cover, style: {width: 365, height: OG_HEIGHT, objectFit: 'cover'}},
+        } : {
           type: 'div',
           props: {
             style: {
@@ -254,66 +244,29 @@ function buildElement(title, description, tags) {
   };
 }
 
-// ─── Main ─────────────────────────────────────────────────────────────────────
+export async function generateSocialCards(blogPosts) {
+  let context = 'during renderer setup';
+  try {
+    const {default: satori} = await import('satori');
+    const {Resvg} = await import('@resvg/resvg-js');
+    const fonts = await loadFonts();
 
-async function main() {
-  // Dynamic import because satori is ESM
-  const {default: satori} = await import('satori');
-  const {Resvg} = await import('@resvg/resvg-js');
-
-  console.log('OG image generator');
-  console.log('Loading fonts...');
-  const fonts = await loadFonts();
-
-  mkdirSync(OUTPUT_DIR, {recursive: true});
-
-  const files = readdirSync(BLOG_DIR).filter((f) => {
-    const ext = extname(f);
-    return (ext === '.md' || ext === '.mdx') && !f.startsWith('.');
-  });
-
-  console.log(`Generating ${files.length} OG images → ${OUTPUT_DIR}`);
-
-  let ok = 0;
-  let skip = 0;
-
-  for (const file of files) {
-    try {
-      const raw = readFileSync(join(BLOG_DIR, file), 'utf-8');
-      const {data: fm} = matter(raw);
-
-      if (!fm.title) {
-        console.log(`  skip  ${file} (no title)`);
-        skip++;
-        continue;
-      }
-
-      // Derive slug: strip leading/trailing slashes from frontmatter slug,
-      // or fall back to file basename without extension.
-      const slug = fm.slug
-        ? fm.slug.replace(/^\/|\/$/g, '')
-        : basename(file, extname(file));
-
-      const tags = Array.isArray(fm.tags) ? fm.tags.map(String) : [];
-      const description = typeof fm.description === 'string' ? fm.description : '';
-
-      const element = buildElement(fm.title, description, tags);
+    for (const {metadata} of blogPosts) {
+      const {permalink, title, description, tags, frontMatter} = metadata;
+      context = 'for ' + permalink;
+      const cover = frontMatter.image && !frontMatter.social_image
+        ? await readCoverImage(frontMatter.image)
+        : undefined;
+      const element = buildElement(title, description, tags.map((tag) => tag.label), cover);
       const svg = await satori(element, {width: OG_WIDTH, height: OG_HEIGHT, fonts});
-      const resvg = new Resvg(svg, {fitTo: {mode: 'width', value: OG_WIDTH}});
-      const png = resvg.render().asPng();
-
-      writeFileSync(join(OUTPUT_DIR, `${slug}.png`), png);
-      console.log(`  ✓  ${slug}.png`);
-      ok++;
-    } catch (err) {
-      console.error(`  ✗  ${file}: ${err.message}`);
+      const png = new Resvg(svg).render().asPng();
+      const output = join(ROOT, 'static', socialCardPath(permalink));
+      // eslint-disable-next-line security/detect-non-literal-fs-filename -- socialCardPath confines this path to the generated card directory.
+      mkdirSync(dirname(output), {recursive: true});
+      // eslint-disable-next-line security/detect-non-literal-fs-filename -- The validated permalink selects the generated PNG.
+      writeFileSync(output, png);
     }
+  } catch (error) {
+    throw new Error('Failed to generate social card ' + context, {cause: error});
   }
-
-  console.log(`Done — ${ok} generated, ${skip} skipped.`);
 }
-
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
