@@ -19,6 +19,8 @@ import {
 } from 'fs';
 import {join, extname, basename, resolve, dirname} from 'path';
 import {fileURLToPath} from 'url';
+import {readFile, realpath} from 'node:fs/promises';
+import {sep} from 'node:path';
 import matter from 'gray-matter';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -307,7 +309,10 @@ async function main() {
         }
         const mime = {'.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png'}[extname(fm.image).toLowerCase()];
         if (!mime) throw new Error('Expected a PNG or JPEG cover image: ' + fm.image);
-        const bytes = readFileSync(join(ROOT, 'static', fm.image));
+        const imageRoot = await realpath(join(ROOT, 'static/assets/img'));
+        const source = await realpath(join(ROOT, 'static', fm.image));
+        if (!source.startsWith(imageRoot + sep)) throw new Error('Cover is outside static/assets/img');
+        const bytes = await readFile(source);
         cover = 'data:' + mime + ';base64,' + bytes.toString('base64');
       }
       const element = buildElement(fm.title, description, tags, cover);

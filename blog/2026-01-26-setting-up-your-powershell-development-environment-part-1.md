@@ -47,7 +47,6 @@ Before we dive into the "how," let's quickly review the "why." What problems are
 Many of you will rightly say the *proper* solution is to never mix work and personal (or public) project development on the same machine. That's fair. Still, I will counter that there can be some legitimate crossover. In my work, frequently use open-source tools and PowerShell modules. Regularly using these tools creates many opportunities to fix bugs or add enhancements that my colleagues and I need. It's an awesome way to make the job easier, get better results for our customers, and give back to the community at the same time!
 :::
 
-
 That said, it *is* still critical to maintain separation between public, private, and corporate projects. In addition, each of these will often have different configuration needs when it comes to Git to your IDE.
 
 Basically, **good organization isn't just about being neat -- it's about reducing cognitive load, being secure, and preventing mistakes.**
@@ -89,14 +88,14 @@ If you are a freelance worker or have multiple jobs, your base folder structure 
 ```text
 ~\Code\
 ├── Personal
-├── CompanyName2
+├── CompanyName1
 └── CompanyName2
 ```
 
-**Optional:** With this structure in place, you *can* now automatically clone all of your GitHub projects into the `Personal` folder with the GitHub CLI if you want to. This is optional! Just...be careful if you have a large of repository content! (The `gh` command below can also be filtered to skip any archived repositories.)
+**Optional:** With this structure in place, you can use the GitHub CLI to clone up to 1,000 of your GitHub repositories into the `Personal` folder. Choose a smaller `--limit` if you have a lot of repository content. You can also add `--no-archived` to skip archived repositories.
 
 ```powershell
-# An OPTIONAL script that clones all of your GitHub repos using the GitHub CLI.
+# Clone up to 1,000 repositories using the GitHub CLI.
 gh auth login
 cd ~/Code/Personal
 $Repositories = gh repo list --limit 1000 --json name,nameWithOwner,url | ConvertFrom-Json
@@ -124,7 +123,7 @@ C:\Users\SamErde\Code\
 
 ### Step 1.3: Shortening the Path
 
-If you did not set up a dev drive, the file paths in this system can get quite long as projects grow (*especially* if you chose to put this in your OneDrive folder). That length can become tedious to work with and *sometimes* even cause problems once you get past 255 characters in a filepath. One way that you can create shorter paths is by using the `subst` command (or an alias in Linux) to shorten a deep directory path down to a single drive letter. You can do this for your "Code" folder or even even create separate drive letters for the `Work` and `Personal` folders. Chose the "path" (🥁😉) that works best for you!
+If you did not set up a dev drive, the file paths in this system can get quite long as projects grow (*especially* if you chose to put this in your OneDrive folder). That length can become tedious to work with and *sometimes* even cause problems once you get past 255 characters in a filepath. One way that you can create shorter paths is by using the Windows `subst` command to map a deep directory path to a drive letter. On Linux, a symbolic link can give the directory a shorter path. You can do this for your "Code" folder or create separate drive letters for the `Work` and `Personal` folders. Choose the "path" (🥁😉) that works best for you!
 
 Basic syntax: `subst [<drive_letter>:] [<path>]`
 
@@ -152,10 +151,7 @@ In **Part 2**, we'll dive into how to create a git configuration that automatica
 
 Do you already have a folder structure for organizing your projects? What works well for you? What frustrations have you run into? Drop a comment below--I'd love to hear about your setup! In the meantime, take 5 minutes to create this folder structure if you haven't already. Your future self will thank you. 🙏
 
-Happy coding! 🧑‍💻  
+Happy coding! 🧑‍💻\
 Sam
 
 Photo by <a href="https://unsplash.com/@yosuke_ota?utm_source=unsplash&utm_medium=referral&utm_content=creditCopyText">Yosuke Ota</a> on <a href="https://unsplash.com/photos/a-tray-with-food-and-drinks-on-it-GUcabuY3q80?utm_source=unsplash&utm_medium=referral&utm_content=creditCopyText">Unsplash</a>
-
-
-

@@ -11,7 +11,7 @@ export default function BlogPostItem(props) {
       <>
         {frontMatter.image && (
           <img
-            className="articlePhoto"
+            className="article-photo"
             src={frontMatter.image}
             alt={frontMatter.image_alt || ''}
           />
