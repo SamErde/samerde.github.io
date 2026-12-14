@@ -21,7 +21,7 @@
   },
   "devDependencies": {
     "@resvg/resvg-js": "^2.6.2",
-    "audit-ci": "7.1.0",
+    "audit-ci": "7.1.1",
     "satori": "0.64.3"
   },
   "overrides": {
