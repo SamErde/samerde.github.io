@@ -17,6 +17,8 @@ export function Prerequisites({title = 'Prerequisites', children}) {
   );
 }
 
+// Place beside the exact example executed. Identify its scope and the relevant
+// tested versions in the body. Put documented minimums in Prerequisites.
 export function TestedWith({title = 'Tested with', children}) {
   return (
     <Admonition type="tip" title={title}>
