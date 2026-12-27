@@ -339,15 +339,16 @@ function checkPagination(dates) {
       const links = anchors.toArray().map((link) => pagePath(link.attribs.href, route));
       equal(links, target, `${direction} pagination target on ${route}`);
     }
-    const listedDates = articles.toArray().map((article) => {
-      const item = $(article);
+    const listedDates = [];
+    for (let position = 0; position < articles.length; position += 1) {
+      const item = articles.eq(position);
       const link = one(item.find(':header > a[href]'), `article title link on ${route}`);
       const path = pagePath(link.attr('href'), route);
       assert.ok(remaining.delete(path), `unexpected or repeated listing entry on ${route}: ${path}`);
       const publishedAt = dates.get(path);
       checkDate(one(item.find('time'), `listing date for ${path}`), publishedAt, longDate, `listing date for ${path}`);
-      return publishedAt;
-    });
+      listedDates.push(publishedAt);
+    }
     equal(listedDates, expectedDates, `publication order on ${route}`);
   }
 }
