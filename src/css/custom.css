@@ -190,3 +190,248 @@
     max-height: 14rem;
   }
 }
+
+/* Homepage */
+.homepage-sunrise .masthead {
+  max-width: 70rem;
+  padding-block: 3.45rem;
+}
+
+.homepage-sunrise .masthead span {
+  max-width: 41ch;
+}
+
+.homepage {
+  --homepage-border: rgb(128 149 130 / 40%);
+  --homepage-panel: rgb(255 254 250);
+  --homepage-update-panel: rgb(238 243 235);
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 2rem;
+  max-width: 70rem;
+  margin: 0 auto;
+  padding: 2.35rem 2rem 3.5rem;
+  overflow-wrap: anywhere;
+}
+
+[data-theme='dark'] .homepage {
+  --homepage-panel: rgb(30 42 35);
+  --homepage-update-panel: rgb(37 55 45);
+}
+
+.homepage a:focus-visible,
+.homepage h2:focus-visible {
+  outline: 2px solid var(--ifm-color-primary);
+  outline-offset: 3px;
+}
+
+.homepage-articles-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  column-gap: 0.5rem;
+  min-width: 0;
+}
+
+.homepage-articles-heading h2 {
+  margin: 0;
+  font-size: 2.25rem;
+  letter-spacing: -0.035em;
+}
+
+.homepage-updates-shortcut,
+.homepage-connect-mobile {
+  display: none;
+}
+
+.homepage .entry:first-child {
+  margin-top: 0.85rem;
+}
+
+.homepage .entry {
+  padding-block: 1.2rem;
+}
+
+.homepage .entry .entry-title {
+  font-size: clamp(1.4rem, 2.35vw, 1.85rem);
+}
+
+.homepage .entry img {
+  width: 7.8rem;
+  height: auto;
+  aspect-ratio: 4 / 3;
+}
+
+.homepage-more {
+  display: inline-block;
+  font-weight: 650;
+}
+
+.homepage-archive {
+  display: block;
+  border-top: 1px solid var(--homepage-border);
+  padding-block: 0.95rem;
+}
+
+.homepage-sidebar {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.homepage-panel {
+  padding: 1.05rem 1.15rem;
+  border: 1px solid var(--homepage-border);
+  border-radius: 0.55rem;
+  background: var(--homepage-panel);
+  font-size: 0.95rem;
+  line-height: 1.45;
+}
+
+.homepage-panel h2 {
+  margin: 0 0 0.55rem;
+  font-size: 1.65rem;
+  letter-spacing: -0.025em;
+}
+
+.homepage-panel p,
+.homepage-panel h3,
+.homepage-panel ul {
+  margin: 0;
+}
+
+.homepage-panel ul {
+  list-style: none;
+  padding: 0;
+}
+
+.homepage-connect-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.85rem;
+  font-weight: 650;
+}
+
+.homepage-connect-links a {
+  display: inline-block;
+  padding-block: 0.4rem 0.15rem;
+}
+
+.homepage-updates {
+  background: var(--homepage-update-panel);
+}
+
+#recently-updated {
+  scroll-margin-top: calc(var(--ifm-navbar-height) + 0.75rem);
+}
+
+.homepage-updates-list li + li {
+  border-top: 1px solid var(--homepage-border);
+  margin-top: 0.7rem;
+  padding-top: 0.7rem;
+}
+
+.homepage-updates-list h3 {
+  font-size: 1.15rem;
+  line-height: 1.2;
+  margin-bottom: 0.2rem;
+}
+
+.homepage-updates-list h3 a {
+  color: inherit;
+}
+
+.homepage-projects li {
+  margin-bottom: 0.65rem;
+}
+
+.homepage-projects h3 {
+  font: 650 1rem/1.4 var(--ifm-font-family-base);
+}
+
+@media (width >= 1150px) {
+  .homepage-sunrise img {
+    object-position: 80% 55%;
+  }
+}
+
+@media (width <= 996px) {
+  .homepage {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 46rem;
+    gap: 1.15rem;
+    padding: 1.5rem 1.15rem 2.5rem;
+  }
+
+  .homepage-articles-heading h2 {
+    font-size: 1.78rem;
+  }
+
+  .homepage-updates-shortcut {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    column-gap: 0.2em;
+    min-height: 44px;
+    font-weight: 650;
+    font-size: 0.87rem;
+  }
+
+  .homepage-connect-desktop {
+    display: none;
+  }
+
+  .homepage-connect-mobile {
+    display: block;
+  }
+}
+
+@media (width <= 650px) {
+  .homepage-sunrise .masthead {
+    padding-block: 2.5rem 3rem;
+  }
+
+  .homepage-sunrise .masthead span {
+    max-width: 30ch;
+  }
+
+  .homepage-sunrise img {
+    object-position: min(0px, calc(24.7% + 48vw)) 55%;
+  }
+
+  .homepage-sunrise::after {
+    background: linear-gradient(90deg, rgb(17 30 25 / 88%), rgb(17 30 25 / 46%));
+  }
+
+  .homepage .entry {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 0.7rem;
+    row-gap: 0.38rem;
+    padding-block: 1rem;
+  }
+
+  .homepage .entry > div {
+    display: contents;
+  }
+
+  .homepage .entry .dateline,
+  .homepage .entry p,
+  .homepage .entry:not(:has(> a)) .entry-title {
+    grid-column: 1 / -1;
+  }
+
+  .homepage .entry p {
+    grid-row: 3;
+  }
+
+  .homepage .entry .entry-title {
+    margin: 0;
+  }
+
+  .homepage .entry img {
+    width: clamp(3.5rem, 22vw, 5.5rem);
+  }
+}

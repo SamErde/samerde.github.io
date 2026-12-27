@@ -9,6 +9,7 @@
     "serve": "docusaurus serve",
     "start": "docusaurus start",
     "test:url-case": "node --test scripts/test-project-url-canonicalization.mjs",
+    "test:recent-updates": "node --test scripts/test-recent-updates.mjs",
     "test:site-regression": "node scripts/test-site-regression.mjs"
   },
   "dependencies": {

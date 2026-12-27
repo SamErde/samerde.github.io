@@ -8,6 +8,7 @@ const resolveFromConfig = createRequire(import.meta.url).resolve;
 const {github: lightCodeTheme, dracula: darkCodeTheme} = themes;
 
 const siteUrl = 'https://day3bits.com';
+const blogPostsPerPage = 10;
 const joinPathPost = '/2024-12-09-Revisiting-Join-Path-in-PowerShell/';
 const blogRedirects = [
   {from: '/aboutme/', to: '/about/'},
@@ -40,6 +41,7 @@ const config = {
   trailingSlash: true,
   favicon: 'static/assets/img/profile-placeholder.jpg',
   customFields: {
+    blogPostsPerPage,
     giscus: {
       hostname: 'https://giscus.app',
       repository: 'samerde/samerde.github.io',
@@ -72,6 +74,7 @@ const config = {
   },
   plugins: [
     resolveFromConfig('./src/plugins/blogTopicGroups.mjs'),
+    resolveFromConfig('./src/plugins/blogRecentUpdates.mjs'),
     'docusaurus-plugin-image-zoom',
     ['@docusaurus/plugin-client-redirects', {redirects: blogRedirects}],
   ],
@@ -100,7 +103,7 @@ const config = {
           blogDescription: rssDescription,
           blogSidebarCount: 0,
           blogSidebarTitle: 'Recent posts',
-          postsPerPage: 10,
+          postsPerPage: blogPostsPerPage,
           showReadingTime: true,
           editUrl:
             'https://github.com/SamErde/samerde.github.io/edit/main/',

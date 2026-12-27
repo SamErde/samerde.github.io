@@ -2,6 +2,7 @@ import React from 'react';
 import Link from '@docusaurus/Link';
 import {translate} from '@docusaurus/Translate';
 import useBrokenLinks from '@docusaurus/useBrokenLinks';
+import useDocusaurusContext from '@docusaurus/useDocusaurusContext';
 import {PageMetadata} from '@docusaurus/theme-common';
 import {useDateTimeFormat} from '@docusaurus/theme-common/internal';
 import Layout from '@theme/Layout';
@@ -22,6 +23,8 @@ function groupByPublicationYear(blogPosts) {
 }
 
 export default function BlogArchivePage({archive}) {
+  const {siteConfig} = useDocusaurusContext();
+  const {blogPostsPerPage} = siteConfig.customFields;
   const title = translate({id: 'blog.archive.title', message: 'Articles'});
   const description = translate({
     id: 'blog.archive.description',
@@ -56,6 +59,9 @@ export default function BlogArchivePage({archive}) {
             </ul>
           </section>
         ))}
+        {archive.blogPosts.length > blogPostsPerPage && (
+          <Link to="/page/2/">Earlier writing (page 2)</Link>
+        )}
       </main>
     </Layout>
   );

@@ -44,6 +44,8 @@ The installation pilot covers a different example. It verified the script's clea
 
 ## Homepage and article consumers
 
-Homepage items can read `metadata.editorial?.updatedAt` and `metadata.editorial?.updateSummary` from the blog item metadata. For the example above they are `2026-12-27T00:00:00.000Z` and the sentence from `update_summary`. Use those fields for a correction label or summary and retain `metadata.description` as the article description. The list keeps its original publication order.
+Homepage items can read `metadata.editorial?.updatedAt` and `metadata.editorial?.updateSummary` from the blog item metadata. For the example above they are `2026-12-27T00:00:00.000Z` and the sentence from `update_summary`. Use those fields for a correction label or summary and retain `metadata.description` as the article description. The Recent Articles list keeps its original publication order.
+
+Recently Updated uses the latest verified correction date and summary from listed articles across the entire archive. It shows up to five articles, newest correction first, within an inclusive three-calendar-month window measured in UTC. The build filters the list, and browsers with JavaScript recheck it when readers open or return to the homepage. Browsers without JavaScript keep the most recent build’s list.
 
 Article consumers can also read `metadata.editorial?.reviewedAt` (`2026-12-26T00:00:00.000Z` in the example). Keep review dates and snippet test evidence separate. The correction date drives both modification tags.
