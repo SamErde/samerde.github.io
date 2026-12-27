@@ -17,7 +17,8 @@
     "@docusaurus/preset-classic": "^3.10.2",
     "@docusaurus/theme-mermaid": "^3.10.2",
     "@mermaid-js/layout-elk": "^13.0.0",
-    "docusaurus-plugin-image-zoom": "^3.0.1"
+    "docusaurus-plugin-image-zoom": "^3.0.1",
+    "domutils": "file:./packages/domutils-compat"
   },
   "devDependencies": {
     "@resvg/resvg-js": "^2.6.2",
@@ -40,7 +41,7 @@
     "websocket-driver": "0.8.3",
     "uuid": "^14.0.0",
     "webpack": "5.104.1",
-    "domutils": "4.1.0",
+    "domutils": "$domutils",
     "parse5": "8.1.1"
   },
   "allowScripts": {
