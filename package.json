@@ -8,7 +8,8 @@
     "deploy": "docusaurus deploy",
     "serve": "docusaurus serve",
     "start": "docusaurus start",
-    "test:url-case": "node --test scripts/test-project-url-canonicalization.mjs"
+    "test:url-case": "node --test scripts/test-project-url-canonicalization.mjs",
+    "test:site-regression": "node scripts/test-site-regression.mjs"
   },
   "dependencies": {
     "@docusaurus/core": "^3.10.2",
@@ -22,9 +23,13 @@
     "docusaurus-plugin-image-zoom": "^3.0.1"
   },
   "devDependencies": {
+    "@docusaurus/plugin-content-blog": "3.10.2",
     "@resvg/resvg-js": "^2.6.2",
     "audit-ci": "8.0.1",
-    "satori": "0.67.1"
+    "cheerio": "1.0.0-rc.12",
+    "image-size": "2.0.4",
+    "satori": "0.67.1",
+    "sax": "1.6.0"
   },
   "overrides": {
     "@docusaurus/core": {
