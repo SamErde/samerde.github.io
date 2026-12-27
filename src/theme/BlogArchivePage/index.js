@@ -1,5 +1,6 @@
 import React from 'react';
 import Link from '@docusaurus/Link';
+import {translate} from '@docusaurus/Translate';
 import useBrokenLinks from '@docusaurus/useBrokenLinks';
 import {PageMetadata} from '@docusaurus/theme-common';
 import {useDateTimeFormat} from '@docusaurus/theme-common/internal';
@@ -21,6 +22,12 @@ function groupByPublicationYear(blogPosts) {
 }
 
 export default function BlogArchivePage({archive}) {
+  const title = translate({id: 'blog.archive.title', message: 'Articles'});
+  const description = translate({
+    id: 'blog.archive.description',
+    message: 'All Day 3 Bits articles by publication year.',
+  });
+  const yearNavigationLabel = translate({id: 'blog.archive.yearNavigation', message: 'Jump to year'});
   const years = groupByPublicationYear(archive.blogPosts);
   const brokenLinks = useBrokenLinks();
   const formatDate = useDateTimeFormat({month: 'short', day: 'numeric', timeZone: 'UTC'});
@@ -28,12 +35,12 @@ export default function BlogArchivePage({archive}) {
 
   return (
     <Layout>
-      <PageMetadata title="Articles" description="All Day 3 Bits articles by publication year." />
+      <PageMetadata title={title} description={description} />
       <main className={`container ${styles.archive}`}>
-        <h1>Articles</h1>
-        <nav className={styles.years} aria-label="Jump to year">
+        <h1>{title}</h1>
+        <nav className={styles.years} aria-label={yearNavigationLabel}>
           {[...years.keys()].map((year) => (
-            <a key={year} href={`#${year}`}>{year}</a>
+            <Link key={year} to={`#${year}`}>{year}</Link>
           ))}
         </nav>
         {[...years].map(([year, posts]) => (
