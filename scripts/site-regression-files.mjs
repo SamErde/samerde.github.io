@@ -9,7 +9,11 @@ function canonicalPath(file) {
 
 function checkContained(directory, file, path) {
   const child = relative(directory, file);
-  assert.ok(child && !isAbsolute(child) && child !== '..' && !child.startsWith(`..${sep}`), `path is outside its directory: ${path}`);
+  const [firstSegment] = child.split(sep, 1);
+  const message = `path is outside its directory: ${path}`;
+  assert.ok(child, message);
+  assert.ok(!isAbsolute(child), message);
+  assert.notEqual(firstSegment, '..', message);
 }
 
 export function findLocalFile(directory, path) {
@@ -22,7 +26,7 @@ export function findLocalFile(directory, path) {
     // eslint-disable-next-line security/detect-non-literal-fs-filename -- The canonical file is inside the selected directory.
     return statSync(file).isFile() ? file : undefined;
   } catch (error) {
-    if (error.code === 'ENOENT' || error.code === 'ENOTDIR') return undefined;
+    if (['ENOENT', 'ENOTDIR'].includes(error.code)) return undefined;
     throw error;
   }
 }

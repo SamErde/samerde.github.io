@@ -25,6 +25,27 @@ const historicalArticles = new Map(Object.entries(baseline.articles).map(([route
 ));
 const projectPaths = ['/DLLPickle/', '/TheCleaners/', '/PSPreworkout/'];
 const imageExtensions = new Set(['.avif', '.gif', '.jpeg', '.jpg', '.png', '.svg', '.webp']);
+const rssFormat = {
+  root: 'rss',
+  entries: 'rss > channel > item',
+  link: 'link',
+  id: 'guid',
+  date: 'pubDate',
+  summary: 'description',
+  content: 'content\\:encoded',
+  datePrecisionMs: 1000,
+};
+const atomFormat = {
+  root: 'feed',
+  namespace: 'http://www.w3.org/2005/Atom',
+  entries: 'feed > entry',
+  link: 'link:not([rel]), link[rel="alternate"]',
+  id: 'id',
+  date: 'updated',
+  summary: 'summary',
+  content: 'content',
+  datePrecisionMs: 1,
+};
 const postsPerPage = 10;
 const longDate = new Intl.DateTimeFormat('en-US', {dateStyle: 'long', timeZone: 'UTC'});
 const archiveDate = new Intl.DateTimeFormat('en-US', {month: 'short', day: 'numeric', timeZone: 'UTC'});
@@ -82,19 +103,19 @@ function siteUrl(href, from) {
 function absoluteHref(href, label) {
   const protocol = 'https://';
   const message = `${label}: expected an absolute HTTPS URL, found ${JSON.stringify(href)}`;
-  assert.ok(typeof href === 'string' && href.slice(0, protocol.length).toLowerCase() === protocol, message);
+  assert.equal(typeof href, 'string', message);
+  assert.equal(href.slice(0, protocol.length).toLowerCase(), protocol, message);
   const firstAuthorityCharacter = href.charAt(protocol.length);
-  assert.ok(firstAuthorityCharacter.trim() && !['/', '\\', '?', '#'].includes(firstAuthorityCharacter), message);
-  try {
-    return new URL(href).href;
-  } catch {
-    throw new Error(message);
-  }
+  assert.ok(firstAuthorityCharacter.trim(), message);
+  assert.ok(!['/', '\\', '?', '#'].includes(firstAuthorityCharacter), message);
+  const url = URL.parse(href);
+  assert.ok(url, message);
+  return url.href;
 }
 
 function pagePath(href, from) {
   const url = siteUrl(href, from);
-  assert.ok(!url.search && !url.hash, `expected a page URL, found ${href}`);
+  equal([url.search, url.hash], ['', ''], `query and fragment for page URL ${href}`);
   return url.pathname;
 }
 
@@ -253,12 +274,9 @@ function checkCoverage(actual, expected, label) {
 }
 
 function checkOrder(paths, dates) {
-  let previous;
-  for (const current of paths) {
-    if (previous !== undefined) {
-      assert.ok(dates.get(previous) >= dates.get(current), `publication order puts ${previous} before ${current}`);
-    }
-    previous = current;
+  for (const [index, current] of paths.slice(1).entries()) {
+    const previous = paths.at(index);
+    assert.ok(dates.get(previous) >= dates.get(current), `publication order puts ${previous} before ${current}`);
   }
 }
 
@@ -331,38 +349,40 @@ function checkPagination(dates) {
 
 function checkFeed(file, dates, articles) {
   const atom = file === '/atom.xml';
-  const $ = atom ? readXml(file, 'feed', 'http://www.w3.org/2005/Atom') : readXml(file, 'rss');
+  const format = atom ? atomFormat : rssFormat;
+  const $ = readXml(file, format.root, format.namespace);
   if (!atom) {
     equal($('rss').attr('version'), '2.0', 'RSS version');
     equal($('rss').attr('xmlns:content'), 'http://purl.org/rss/1.0/modules/content/', 'RSS content namespace');
   }
-  const entries = atom ? $('feed > entry') : $('rss > channel > item');
+  const entries = $.root().find(format.entries);
   const items = new Map();
   const paths = [];
   for (let index = 0; index < entries.length; index += 1) {
     const row = entries.eq(index);
-    const link = atom ? one(row.children('link:not([rel]), link[rel="alternate"]'), 'Atom entry link').attr('href')
-      : one(row.children('link'), 'RSS entry link').text();
+    const anchor = one(row.children(format.link), 'feed entry link');
+    const link = atom ? anchor.attr('href') : anchor.text();
     const href = absoluteHref(link, 'feed link');
     const path = pagePath(href, file);
     equal(href, site + path, `feed link for ${path}`);
     assert.ok(dates.has(path), `unexpected feed entry ${path}`);
     const article = articles.get(path);
-    const id = one(row.children(atom ? 'id' : 'guid'), `feed ID for ${path}`).text();
+    const id = one(row.children(format.id), `feed ID for ${path}`).text();
     // Atom identifiers are compared character for character by feed readers.
     equal(id, article.feedId, `feed ID for ${path}`);
     equal(one(row.children('title'), `feed title for ${path}`).text(), article.title, `feed title for ${path}`);
     // Docusaurus puts publication time in Atom updated when it has no separate published value.
-    const dateTag = atom ? (row.children('published').length ? 'published' : 'updated') : 'pubDate';
+    const dateTag = atom && row.children('published').length ? 'published' : format.date;
     const published = dateValue(one(row.children(dateTag), `feed date for ${path}`).text(), `feed date for ${path}`);
     const articleDate = dates.get(path);
     // RSS pubDate has whole-second resolution, while Atom retains milliseconds.
-    equal(published, atom ? articleDate : Math.floor(articleDate / 1000) * 1000, `feed publication date for ${path}`);
-    const summary = one(row.children(atom ? 'summary' : 'description'), `feed summary for ${path}`).text();
+    const precision = format.datePrecisionMs;
+    equal(published, Math.floor(articleDate / precision) * precision, `feed publication date for ${path}`);
+    const summary = one(row.children(format.summary), `feed summary for ${path}`).text();
     if (article.description !== undefined) {
       equal(normalizeText(summary), normalizeText(article.description), `feed summary for ${path}`);
     }
-    const content = one(row.children(atom ? 'content' : 'content\\:encoded'), `feed body for ${path}`);
+    const content = one(row.children(format.content), `feed body for ${path}`);
     if (atom) equal(content.attr('type'), 'html', `Atom content type for ${path}`);
     const body = content.text();
     assert.ok(body.trim(), `empty feed body for ${path}`);
