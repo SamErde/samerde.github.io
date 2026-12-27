@@ -1,13 +1,13 @@
 import React from 'react';
 import clsx from 'clsx';
-import Translate, {translate} from '@docusaurus/Translate';
+import {translate} from '@docusaurus/Translate';
 import {useBlogPost} from '@docusaurus/plugin-content-blog/client';
 import Original from '@theme-original/BlogPostItem/Header/Info';
 import './styles.css';
 
 const dateFormat = new Intl.DateTimeFormat('en-US', {
   dateStyle: 'long',
-  timeZone: 'UTC',
+  timeZone: 'UTC'
 });
 
 function EditorialDate({label, date}) {
@@ -30,7 +30,7 @@ export default function BlogPostItemHeaderInfo({className}) {
       <div className="article-editorial-dates">
         {date && (
           <div className="article-editorial-published">
-            <span><Translate id="blog.editorial.published">Published</Translate>{' '}</span>
+            <span>{translate({id: 'blog.editorial.published', message: 'Published'})}{' '}</span>
             <Original className="article-editorial-published-info" />
           </div>
         )}
