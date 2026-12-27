@@ -1,0 +1,23 @@
+.article-editorial {
+  color: var(--ifm-color-emphasis-800);
+  font-size: 0.9rem;
+}
+
+.article-editorial-dates,
+.article-editorial-published {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 1rem;
+}
+
+.article-editorial-published {
+  column-gap: 0.25rem;
+}
+
+.article-editorial-published .article-editorial-published-info {
+  display: contents;
+}
+
+.article-editorial-summary {
+  margin: 0.25rem 0 0;
+}

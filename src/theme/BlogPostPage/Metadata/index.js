@@ -17,6 +17,9 @@ export default function Metadata() {
     >
       <meta property="og:type" content="article" />
       <meta property="article:published_time" content={date} />
+      {metadata.editorial?.updatedAt && (
+        <meta property="article:modified_time" content={metadata.editorial.updatedAt} />
+      )}
       {authors
         .filter((a) => a.url)
         .map((a) => (

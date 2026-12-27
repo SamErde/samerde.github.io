@@ -78,12 +78,17 @@ const config = {
         theme: {customCss: require.resolve('./src/css/custom.css')},
         blog: {
           routeBasePath: '/',
+          // Editorial dates are explicit. Docusaurus otherwise falls back to Git.
+          showLastUpdateTime: false,
           async processBlogPosts({blogPosts}) {
+            const {addEditorialMetadata, loadTechnicalTagPermalinks} = await import('./src/blogEditorialMetadata.mjs');
+            const technicalTagPermalinks = await loadTechnicalTagPermalinks();
+            const posts = blogPosts.map((post) => addEditorialMetadata(post, technicalTagPermalinks));
             if (process.env.NODE_ENV === 'production') {
               const {generateSocialCards} = await import('./scripts/generate-og-images.mjs');
-              await generateSocialCards(blogPosts);
+              await generateSocialCards(posts);
             }
-            return blogPosts;
+            return posts;
           },
           blogTitle: 'Day 3 Bits',
           blogDescription: rssDescription,
