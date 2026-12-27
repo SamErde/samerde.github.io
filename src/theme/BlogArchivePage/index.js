@@ -25,7 +25,7 @@ export default function BlogArchivePage({archive}) {
   const title = translate({id: 'blog.archive.title', message: 'Articles'});
   const description = translate({
     id: 'blog.archive.description',
-    message: 'All Day 3 Bits articles by publication year.',
+    message: 'All Day 3 Bits articles by publication year.'
   });
   const yearNavigationLabel = translate({id: 'blog.archive.yearNavigation', message: 'Jump to year'});
   const years = groupByPublicationYear(archive.blogPosts);
