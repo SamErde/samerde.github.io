@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "scripts": {
-    "build": "docusaurus build && node scripts/copy-feed.js",
+    "build": "docusaurus build && node scripts/copy-feed.js && node scripts/add-about-redirect-fallback.mjs",
     "clear": "docusaurus clear",
     "deploy": "docusaurus deploy",
     "serve": "docusaurus serve",

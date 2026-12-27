@@ -10,6 +10,7 @@ const {github: lightCodeTheme, dracula: darkCodeTheme} = themes;
 const siteUrl = 'https://day3bits.com';
 const joinPathPost = '/2024-12-09-Revisiting-Join-Path-in-PowerShell/';
 const blogRedirects = [
+  {from: '/aboutme/', to: '/about/'},
   {
     from: '/2026-01-26-setting-up-your-powershell-development-environment-part-1-copy/',
     to: '/2026-01-26-setting-up-your-powershell-development-environment-part-1/'
