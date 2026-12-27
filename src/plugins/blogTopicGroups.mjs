@@ -11,7 +11,7 @@ import {getTagsFile, getTagsFilePathsToWatch, Joi} from '@docusaurus/utils-valid
 const topicGroupsFile = 'topic-groups.yml';
 const topicGroupsSchema = Joi.array().items(
   Joi.object({
-    id: Joi.string().pattern(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).invalid('other-topics').required(),
+    id: Joi.string().pattern(/^[a-z0-9-]+$/).invalid('other-topics').required(),
     label: Joi.string().required(),
     tagIds: Joi.array().items(Joi.string()).unique().required(),
   }),
