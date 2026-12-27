@@ -39,10 +39,26 @@
     "serialize-javascript": "^7.1.5",
     "websocket-driver": "0.8.3",
     "uuid": "^14.0.0",
-    "webpack": "5.104.1"
+    "webpack": "5.104.1",
+    "parse5": "8.1.1",
+    "cheerio": {
+      "domutils": "4.1.2"
+    },
+    "cheerio-select": {
+      "domutils": "4.1.2"
+    },
+    "css-select": {
+      "domutils": "4.1.2"
+    },
+    "htmlparser2": {
+      "domutils": "4.1.2"
+    }
   },
   "allowScripts": {
     "@swc/core@1.15.41": true,
     "core-js@3.49.0": true
-  }
+  },
+  "workspaces": [
+    "packages/domutils-compat"
+  ]
 }
