@@ -10,7 +10,7 @@ authors: [samerde]
 tags: [powershell, scripting, azure, microsoft-graph]
 ---
 
-The Microsoft Graph SDK v2.23.0 was released today, and with it, the updated Microsoft Graph PowerShell module. You can use `Update-Module` or `Update-PSResource` to update this module, or you can try out my new [PSPReworkout](https://day3bits.com/PSPreworkout) module's `Update-AllTheThings` function.
+The Microsoft Graph SDK v2.23.0 was released today, and with it, the updated Microsoft Graph PowerShell module. You can use `Update-Module` or `Update-PSResource` to update this module, or you can try out my new [PSPreworkout](https://day3bits.com/PSPreworkout) module's `Update-AllTheThings` function.
 
 <!-- truncate -->
 
@@ -33,29 +33,64 @@ Install-Module -Name Az
 Install-Module -Name Microsoft.Graph
 ```
 
-When we use these commands, we don't just install one module or two modules. As of this writing:
+These two packages bring in a lot of dependencies. In September 2024, [Az 12.3.0](https://www.powershellgallery.com/packages/Az/12.3.0) listed 90 direct dependencies and [Microsoft.Graph 2.23.0](https://www.powershellgallery.com/packages/Microsoft.Graph/2.23.0) listed 39. How many modules these commands actually add depends on what's already installed.
 
-- The [Az module](https://github.com/Azure/azure-powershell/blob/main/documentation/azure-powershell-modules.md) includes 171 service submodules.
-- The [Microsoft.Graph PowerShell module](https://github.com/microsoftgraph/msgraph-sdk-powershell/wiki/MS-Graph-PowerShell-Modules) includes 38 service submodules.
+My advice is to review the modules you have installed and uninstall the ones you don't use. This walkthrough uses PowerShell 7 with PowerShellGet 2.x. Start with [`Get-InstalledModule`](https://learn.microsoft.com/en-us/powershell/module/powershellget/get-installedmodule?view=powershellget-2.x) to see modules installed through PowerShellGet. `Get-Module -ListAvailable` also finds modules available on your module path, including built-in modules and ones installed another way.
 
-We just installed 211 modules on our system, and many of us will only ever use 10-20 of them! This is where my click-baity title comes in. 😜
+If you use PSResourceGet, its equivalents are [`Get-InstalledPSResource`](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.psresourceget/get-installedpsresource?view=powershellget-3.x), [`Uninstall-PSResource`](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.psresourceget/uninstall-psresource?view=powershellget-3.x) and [`Install-PSResource`](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.psresourceget/install-psresource?view=powershellget-3.x).
 
-My advice to you now is to review the modules installed on your system and uninstall any that you do not use. Start with `Get-InstalledModule` to view a list of all modules that you have installed.
+The full cleanup covers `Az`, `Microsoft.Graph` and `Microsoft.Graph.Beta`, including submodules you installed on their own. In the [generally available Microsoft Graph PowerShell SDK v2](https://devblogs.microsoft.com/microsoft365dev/upgrade-to-microsoft-graph-powershell-sdk-v2-now-generally-available/), `Microsoft.Graph` calls the `/v1.0` endpoint and `Microsoft.Graph.Beta` calls the `/beta` endpoint. The Beta name describes the API endpoint. A Beta module can itself be a stable package release.
 
-:::tip
-> Using `Get-InstalledModule` instead of `Get-Module -ShowAvailable` will help filter out the modules that come pre-installed with your OS. Don't waste more time by trying to manually filter through that list.
-:::
+Start a fresh session with `pwsh -NoProfile` so your profile doesn't load the modules you're removing. For modules installed in the AllUsers scope on Windows, use an elevated session.
 
-If you need to remove modules that were installed for the AllUsers scope, then you will need to begin this process with an elevated PowerShell session.
-
-If your list is very long, and possibly includes multiple versions of each, manually removing the unused ones could be a very tedious process. Here's a quick way to clean the slate before only installing the ones that you will actually use:
+Run the first block to see which names and versions would be removed. To keep a module, put its exact name in `$keepNames` and rerun the block. This keeps every installed version of that module and the dependencies reported by its manifest. The cleanup also keeps all installed Authentication versions whenever a Graph module will remain. For example, [Microsoft.Graph.Beta 2.23.0](https://www.powershellgallery.com/packages/Microsoft.Graph.Beta/2.23.0) requires Microsoft.Graph.Authentication 2.23.0.
 
 ```powershell
-$AzGraphModules = Get-InstalledModule -Name Az,Az.*,Microsoft.Graph,Microsoft.Graph.* -ErrorAction SilentlyContinue
-foreach ($module in $AzGraphModules) { Uninstall-Module -Name $module.Name -AllVersions -Force }
+$keepNames = @()  # For example, @('Az.Accounts', 'Microsoft.Graph.Beta.Users')
+
+$moduleNames = Get-InstalledModule -ErrorAction Stop |
+    Where-Object Name -Match '^(Az|Microsoft\.Graph)(\.|$)' |
+    Select-Object -ExpandProperty Name
+$remaining = @(foreach ($name in $moduleNames) {
+    Get-InstalledModule -Name $name -AllVersions -AllowPrerelease -ErrorAction Stop
+})
+$manifests = @(Get-Module -ListAvailable -ErrorAction Stop)
+
+# Plan removals in batches, starting with modules that nothing else needs.
+$toRemove = @(do {
+    $needed = @(foreach ($module in $manifests) {
+        @($module.RequiredModules) + @($module.NestedModules) |
+            Where-Object { $_.Name -and $_.Name -ne $module.Name } |
+            Select-Object -ExpandProperty Name
+    })
+    $graphNames = @($remaining.Name) + @($manifests.Name)
+    if ($graphNames | Where-Object { $_ -match '^Microsoft\.Graph(\.|$)' -and $_ -ne 'Microsoft.Graph.Authentication' }) {
+        $needed += 'Microsoft.Graph.Authentication'
+    }
+
+    $next = @($remaining | Where-Object {
+        $_.Name -notin $keepNames -and $_.Name -notin $needed
+    } | Sort-Object Name, Version)
+    $next
+    $remaining = @($remaining | Where-Object Name -NotIn $next.Name)
+    $manifests = @($manifests | Where-Object ModuleBase -CNotIn $next.InstalledLocation)
+} while ($next.Count))
+
+$toRemove | Format-Table Name, Version -AutoSize
+if ($remaining | Where-Object Name -NotIn $keepNames) {
+    Write-Warning 'Some modules are still needed or could not be ordered for removal.'
+}
 ```
 
-This may take a few minutes to run. After completing, you should see a much shorter list when running `Get-InstalledModule`. At this point, you can re-install only the modules that you will likely need, and expand the list as your needs grow. I would suggest starting with the following ones:
+Once the list looks right, run this in the same session to uninstall the displayed versions. PowerShellGet's dependency checks stay enabled. If a removal fails, or if another copy of a module is installed in a different scope, rerun the inventory and review the remaining versions before continuing.
+
+```powershell
+foreach ($module in $toRemove) {
+    Uninstall-Module -InputObject $module -ErrorAction Stop
+}
+```
+
+Now reinstall the modules you need. Here are nine to start with. Tailor the list to the scripts you run.
 
 - Az.Accounts
 - Az.Resources
@@ -70,16 +105,20 @@ This may take a few minutes to run. After completing, you should see a much shor
 Whether you install this list, or others, installing them in batch is fairly straightforward with an array:
 
 ```powershell
-$ModulesToInstall = @('Az.Accounts','Az.Resources','Az.Tools,Predictor','Microsoft.Graph.Applications','Microsoft.Graph.Authentication','Microsoft.Graph.Groups','Microsoft.Graph.Users','Microsoft.Graph.Identity.DirectoryManagement','Microsoft.Graph.Identity.SignIns')
+$ModulesToInstall = @(
+    'Az.Accounts'
+    'Az.Resources'
+    'Az.Tools.Predictor'
+    'Microsoft.Graph.Applications'
+    'Microsoft.Graph.Authentication'
+    'Microsoft.Graph.Groups'
+    'Microsoft.Graph.Users'
+    'Microsoft.Graph.Identity.DirectoryManagement'
+    'Microsoft.Graph.Identity.SignIns'
+)
 foreach ($module in $ModulesToInstall) { Install-Module -Name $module -Scope CurrentUser }
 ```
 
-Check your results with `Get-InstalledModule`. (What other modules do you have installed? Let me know!) You can now reap the benefits of having fewer PowerShell modules installed:
+Run `Get-InstalledModule` again and check that the modules and versions you need are on the list. When you need to check older versions too, use `Get-InstalledModule -Name <module> -AllVersions` with the exact module name.
 
-- **Faster Auto-Import and Tab-Completion:** With fewer modules, PowerShell has fewer cmdlets and functions to load and index, which can speed up the auto-import process and make tab-completion more responsive.
-- **Reduced Memory Usage:** Each module loaded into a PowerShell session consumes memory. By removing unused modules, you can reduce the overall memory footprint of your PowerShell environment.
-- **Avoiding Conflicts:** Having many modules installed can sometimes lead to cmdlet name conflicts, where multiple modules define cmdlets with the same name. Reducing the number of installed modules can help avoid these conflicts.
-- **Improved Security:** Unused modules might not be regularly updated, potentially leaving security vulnerabilities unpatched. Removing them reduces the attack surface and helps maintain a more secure environment.
-- **Simplified Management:** Fewer modules mean less complexity in managing updates and dependencies, making it easier to keep your environment up to date and stable.
-
-Try it out and let me know if you notice the difference!
+I started doing this because I was tired of waiting for updates to modules I never used. Keeping the modules my scripts actually need gives me a shorter list to maintain. What other modules do you keep installed? Let me know!
