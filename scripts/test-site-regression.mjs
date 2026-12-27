@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import {existsSync, readFileSync, readdirSync, statSync} from 'node:fs';
-import {isAbsolute, relative, resolve, sep} from 'node:path';
+import {readdirSync} from 'node:fs';
+import {extname, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {isDeepStrictEqual, parseArgs} from 'node:util';
 import {parseBlogFileName} from '@docusaurus/plugin-content-blog/lib/blogUtils.js';
@@ -17,9 +17,12 @@ import {load} from 'cheerio';
 import {imageSize} from 'image-size';
 import sax from 'sax';
 import baseline from './published-site-baseline.json' with {type: 'json'};
+import {findLocalFile, readLocalFile} from './site-regression-files.mjs';
 
 const site = 'https://day3bits.com';
+const historicalDates = new Map(Object.entries(baseline.articles));
 const projectPaths = ['/DLLPickle/', '/TheCleaners/', '/PSPreworkout/'];
+const imageExtensions = new Set(['.avif', '.gif', '.jpeg', '.jpg', '.png', '.svg', '.webp']);
 const postsPerPage = 10;
 const longDate = new Intl.DateTimeFormat('en-US', {dateStyle: 'long', timeZone: 'UTC'});
 const archiveDate = new Intl.DateTimeFormat('en-US', {month: 'short', day: 'numeric', timeZone: 'UTC'});
@@ -38,11 +41,7 @@ function check(location, verify) {
 }
 
 function readOutput(path) {
-  const file = resolve(buildDir, decodeURIComponent(path).replace(/^\/+/, ''));
-  const child = relative(buildDir, file);
-  assert.ok(child && !isAbsolute(child) && child !== '..' && !child.startsWith(`..${sep}`), `invalid output path ${path}`);
-  assert.ok(statSync(file, {throwIfNoEntry: false})?.isFile(), `missing generated file ${path}`);
-  return readFileSync(file);
+  return readLocalFile(buildDir, decodeURIComponent(path).replace(/^\/+/, ''), `missing generated file ${path}`);
 }
 
 function readPage(path) {
@@ -104,7 +103,7 @@ function normalizeText(value) {
 }
 
 function attribute($, selector, name) {
-  return one($(selector), selector).attr(name);
+  return one($.root().find(selector), selector).attr(name);
 }
 
 function blogPostings(value) {
@@ -116,12 +115,16 @@ function blogPostings(value) {
 
 async function readArticles() {
   const articles = new Map();
-  const files = await Globby('**/*.{md,mdx}', {cwd: contentDir, ignore: GlobExcludeDefault});
+  const files = await Globby('**/*.{md,mdx}', {
+    cwd: contentDir,
+    ignore: GlobExcludeDefault,
+    followSymbolicLinks: false,
+  });
   for (const file of files.sort()) {
     const filePath = resolve(contentDir, file);
     const {frontMatter: fields, contentTitle} = await parseMarkdownFile({
       filePath,
-      fileContent: readFileSync(filePath, 'utf8'),
+      fileContent: readLocalFile(contentDir, file, `missing article source ${file}`).toString('utf8'),
       parseFrontMatter: DEFAULT_PARSE_FRONT_MATTER,
       removeContentTitle: true,
     });
@@ -159,7 +162,7 @@ function checkArticle(path, article) {
     equal(normalizeText(description), normalizeText(article.description), 'article description');
   }
   const image = siteUrl(attribute($, 'head meta[property="og:image"]', 'content'), path);
-  assert.ok(/\.(?:avif|gif|jpe?g|png|svg|webp)$/i.test(image.pathname), `invalid social image URL ${image.href}`);
+  assert.ok(imageExtensions.has(extname(image.pathname).toLowerCase()), `invalid social image URL ${image.href}`);
   const imageData = readOutput(image.pathname);
   try {
     const {width, height} = imageSize(imageData);
@@ -169,8 +172,8 @@ function checkArticle(path, article) {
   }
 
   const date = dateValue(attribute($, 'head meta[property="article:published_time"]', 'content'), 'article publication date');
-  if (Object.hasOwn(baseline.articles, path)) {
-    equal(day(date), baseline.articles[path], 'original publication date');
+  if (historicalDates.has(path)) {
+    equal(day(date), historicalDates.get(path), 'original publication date');
   }
   if (article.date !== undefined) {
     equal(date, dateValue(article.date, 'source publication date'), 'article publication timestamp');
@@ -180,7 +183,7 @@ function checkArticle(path, article) {
   checkDate(publication, date, longDate, 'article byline publication date');
 
   const postings = $('script[type="application/ld+json"]').toArray().flatMap((script) =>
-    blogPostings(JSON.parse($(script).text())),
+    blogPostings(JSON.parse($.text([script]))),
   );
   equal(postings.length, 1, 'BlogPosting record count');
   const [posting] = postings;
@@ -192,17 +195,17 @@ function checkArticle(path, article) {
   return date;
 }
 
-function checkRedirect(from, to) {
+function checkRedirect(from, to, buildEntries) {
   // Docusaurus omits the case-only alias when both spellings resolve to the same file.
   const aliasDirectory = from.slice(1, -1);
   if (from.toLowerCase() === to.toLowerCase() &&
-      !readdirSync(buildDir).includes(aliasDirectory) &&
-      existsSync(resolve(buildDir, aliasDirectory, 'index.html'))) return;
+      !buildEntries.includes(aliasDirectory) &&
+      findLocalFile(buildDir, `${aliasDirectory}/index.html`)) return;
 
   const $ = readPage(from);
   equal(pagePath(attribute($, 'head link[rel="canonical"]', 'href'), from), to, 'redirect canonical target');
   const scripts = $('script:not([src])').filter((_, element) => {
-    const type = ($(element).attr('type') ?? '').trim().toLowerCase();
+    const type = (element.attribs.type ?? '').trim().toLowerCase();
     return ['', 'text/javascript', 'application/javascript', 'module'].includes(type);
   });
   const script = one(scripts, 'executable inline redirect script').text().trim();
@@ -231,29 +234,32 @@ function checkCoverage(actual, expected, label) {
 }
 
 function checkOrder(paths, dates) {
-  for (let index = 1; index < paths.length; index += 1) {
-    const previous = paths[index - 1];
-    const current = paths[index];
-    assert.ok(dates.get(previous) >= dates.get(current), `publication order puts ${previous} before ${current}`);
+  let previous;
+  for (const current of paths) {
+    if (previous !== undefined) {
+      assert.ok(dates.get(previous) >= dates.get(current), `publication order puts ${previous} before ${current}`);
+    }
+    previous = current;
   }
 }
 
 function checkArchive(dates) {
   const $ = readPage('/archive/');
   const years = [...new Set([...dates.values()].map((date) => day(date).slice(0, 4)))].sort().reverse();
-  const links = $('main nav a').toArray().map((a) => siteUrl($(a).attr('href'), '/archive/').href);
+  const links = $('main nav a').toArray().map((a) => siteUrl(a.attribs.href, '/archive/').href);
   equal(links, years.map((year) => `${site}/archive/#${year}`), 'year jump targets');
-  const groups = $('main section[aria-labelledby]').toArray();
-  equal(groups.map((section) => $(section).attr('aria-labelledby')), years, 'archive year groups');
+  const groups = $('main section[aria-labelledby]');
+  equal(groups.toArray().map((section) => section.attribs['aria-labelledby']), years, 'archive year groups');
   const paths = [];
   for (const [index, year] of years.entries()) {
-    const section = $(groups[index]);
-    one($(`[id="${year}"]`), `archive year ID #${year}`);
+    const section = groups.eq(index);
+    one($('[id]').filter((_, element) => element.attribs.id === year), `archive year ID #${year}`);
     const heading = one(section.children('h2'), `heading for #${year}`);
     equal(heading.attr('id'), year, 'year heading ID');
     equal(heading.text().trim(), year, 'year heading label');
-    for (const item of section.find('li').toArray()) {
-      const row = $(item);
+    const rows = section.find('li');
+    for (let index = 0; index < rows.length; index += 1) {
+      const row = rows.eq(index);
       const link = one(row.find('a'), 'archive article link');
       const path = pagePath(link.attr('href'), '/archive/');
       assert.ok(link.text().trim(), `archive link has no title for ${path}`);
@@ -278,16 +284,18 @@ function checkPagination(dates) {
     const route = listingPath(page);
     const pagePaths = check(route, () => {
       const $ = readPage(route);
-      const articles = $('main article').toArray();
+      const articles = $('main article');
       equal(articles.length, Math.min(postsPerPage, dates.size - (page - 1) * postsPerPage), 'articles on listing page');
-      for (const [direction, target] of [['prev', page - 1], ['next', page + 1]]) {
-        const links = $(`main a.pagination-nav__link--${direction}`).toArray().map((link) =>
-          pagePath($(link).attr('href'), route),
-        );
+      const navigation = [
+        ['prev', page - 1, $('main a.pagination-nav__link--prev')],
+        ['next', page + 1, $('main a.pagination-nav__link--next')],
+      ];
+      for (const [direction, target, anchors] of navigation) {
+        const links = anchors.toArray().map((link) => pagePath(link.attribs.href, route));
         equal(links, target < 1 || target > pageCount ? [] : [listingPath(target)], `${direction} pagination target`);
       }
-      return articles.map((article) => {
-        const item = $(article);
+      return articles.toArray().map((_, index) => {
+        const item = articles.eq(index);
         const link = one(item.find(':header > a[href]'), 'listing article title link');
         const path = pagePath(link.attr('href'), route);
         assert.ok(dates.has(path), `unexpected listing entry: ${path}`);
@@ -312,8 +320,8 @@ function checkFeed(file, dates, articles) {
   const entries = atom ? $('feed > entry') : $('rss > channel > item');
   const items = new Map();
   const paths = [];
-  for (const entry of entries.toArray()) {
-    const row = $(entry);
+  for (let index = 0; index < entries.length; index += 1) {
+    const row = entries.eq(index);
     const link = atom ? one(row.children('link:not([rel]), link[rel="alternate"]'), 'Atom entry link').attr('href')
       : one(row.children('link'), 'RSS entry link').text();
     const path = pagePath(link, file);
@@ -345,20 +353,21 @@ function checkFeed(file, dates, articles) {
 
 function checkSitemap(dates) {
   const $ = readXml('/sitemap.xml', 'urlset', 'http://www.sitemaps.org/schemas/sitemap/0.9');
-  const locations = $('urlset > url > loc').toArray().map((loc) => $(loc).text());
+  const locations = $('urlset > url > loc').toArray().map((loc) => $.text([loc]));
   for (const path of dates.keys()) {
     equal(locations.filter((location) => location === site + path).length, 1, `sitemap entry count for ${path}`);
   }
 }
 
-function checkProjects() {
+function checkProjects(buildEntries) {
   const $ = readPage('/projects/');
-  const directories = readdirSync(buildDir).map((entry) => entry.toLowerCase());
+  const directories = buildEntries.map((entry) => entry.toLowerCase());
+  const linkGroups = [['nav.navbar', $('nav.navbar a[href]')], ['main', $('main a[href]')]];
   for (const path of projectPaths) {
     const caseKey = path.slice(1, -1).toLowerCase();
     assert.ok(!directories.includes(caseKey), `separately hosted route ${path} is in the blog build`);
-    for (const scope of ['nav.navbar', 'main']) {
-      const links = $(`${scope} a[href]`).toArray().map((link) => new URL($(link).attr('href'), site + '/projects/'));
+    for (const [scope, anchors] of linkGroups) {
+      const links = anchors.toArray().map((link) => new URL(link.attribs.href, site + '/projects/'));
       const destinations = links.filter((url) =>
         url.origin === site && url.pathname.replace(/^\/|\/$/g, '').toLowerCase() === caseKey,
       );
@@ -369,10 +378,12 @@ function checkProjects() {
 }
 
 async function main() {
-  assert.ok(existsSync(resolve(buildDir, 'index.html')), 'production build is missing; run npm run build first');
+  assert.ok(findLocalFile(buildDir, 'index.html'), 'production build is missing; run npm run build first');
+  // eslint-disable-next-line security/detect-non-literal-fs-filename -- List entries only in the explicitly selected build root.
+  const buildEntries = readdirSync(buildDir);
   const articles = await readArticles();
   const dates = new Map();
-  for (const path of Object.keys(baseline.articles)) {
+  for (const path of historicalDates.keys()) {
     check(path, () => {
       const article = articles.get(path);
       assert.ok(article && !article.unlisted, 'previously published article is missing from listed source posts');
@@ -385,7 +396,7 @@ async function main() {
     });
   }
   for (const [from, to] of Object.entries(baseline.redirects)) {
-    check(from, () => checkRedirect(from, to));
+    check(from, () => checkRedirect(from, to, buildEntries));
   }
   // Article failures already name the source route. Avoid cascading list and feed errors.
   if (dates.size === [...articles.values()].filter((article) => !article.unlisted).length) {
@@ -401,18 +412,16 @@ async function main() {
     }
   }
   check('/feed.xml', () => assert.ok(readOutput('/feed.xml').equals(readOutput('/rss.xml')), 'legacy feed differs from /rss.xml'));
-  check('/projects/', checkProjects);
+  check('/projects/', () => checkProjects(buildEntries));
   const {customFields} = await loadFreshModule(resolve(root, 'docusaurus.config.js'));
   check('Giscus configuration', () => {
-    const expected = {
-      hostname: 'https://giscus.app',
-      repository: 'samerde/samerde.github.io',
-      repositoryId: 'R_kgDOK3A-Qg',
-      category: 'Announcements',
-      categoryId: 'DIC_kwDOK3A-Qs4CvalR',
-      mapping: 'pathname',
-    };
-    for (const [field, value] of Object.entries(expected)) equal(customFields?.giscus?.[field], value, field);
+    const giscus = customFields?.giscus;
+    equal(giscus?.hostname, 'https://giscus.app', 'hostname');
+    equal(giscus?.repository, 'samerde/samerde.github.io', 'repository');
+    equal(giscus?.repositoryId, 'R_kgDOK3A-Qg', 'repository ID');
+    equal(giscus?.category, 'Announcements', 'category');
+    equal(giscus?.categoryId, 'DIC_kwDOK3A-Qs4CvalR', 'category ID');
+    equal(giscus?.mapping, 'pathname', 'mapping');
   });
 
   if (failures.length) {
