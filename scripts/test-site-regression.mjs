@@ -49,6 +49,7 @@ const atomFormat = {
   datePrecisionMs: 1,
 };
 const postsPerPage = 10;
+const homepageArticleCount = 5;
 const longDate = new Intl.DateTimeFormat('en-US', {dateStyle: 'long', timeZone: 'UTC'});
 const archiveDate = new Intl.DateTimeFormat('en-US', {month: 'short', day: 'numeric', timeZone: 'UTC'});
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -310,35 +311,46 @@ function checkArchive(dates) {
     }
   }
   checkPublicationList(paths, dates, 'archive entry');
+  equal($('main a[href="/page/2/"]').length, Number(dates.size > postsPerPage), 'archive link to page two');
 }
 
 function checkPagination(dates) {
   const pageCount = Math.ceil(dates.size / postsPerPage);
   const routes = ['/'];
   for (let page = 2; page <= pageCount; page += 1) routes.push(`/page/${page}/`);
-  const paths = [];
+  const remaining = new Set(dates.keys());
+  const published = [...dates.values()].sort((left, right) => right - left);
   for (const [index, route] of routes.entries()) {
     const $ = readPage(route);
+    const home = index === 0;
+    const offset = index * postsPerPage;
+    const size = home ? homepageArticleCount : postsPerPage;
+    const expectedDates = published.slice(offset, offset + size);
     const articles = $('main article');
-    equal(articles.length, Math.min(postsPerPage, dates.size - index * postsPerPage), `article count on ${route}`);
+    equal(articles.length, expectedDates.length, `article count on ${route}`);
+    if (home) {
+      one($('main a[href="/archive/"].homepage-archive'), 'Browse all articles link');
+    }
     const navigation = [
       ['prev', routes.slice(Math.max(0, index - 1), index), $('main a.pagination-nav__link--prev')],
-      ['next', routes.slice(index + 1, index + 2), $('main a.pagination-nav__link--next')],
+      ['next', home ? [] : routes.slice(index + 1, index + 2), $('main a.pagination-nav__link--next')],
     ];
     for (const [direction, target, anchors] of navigation) {
       const links = anchors.toArray().map((link) => pagePath(link.attribs.href, route));
       equal(links, target, `${direction} pagination target on ${route}`);
     }
+    const listedDates = [];
     for (let position = 0; position < articles.length; position += 1) {
       const item = articles.eq(position);
       const link = one(item.find(':header > a[href]'), `article title link on ${route}`);
       const path = pagePath(link.attr('href'), route);
-      assert.ok(dates.has(path), `unexpected listing entry on ${route}: ${path}`);
-      checkDate(one(item.find('time'), `listing date for ${path}`), dates.get(path), longDate, `listing date for ${path}`);
-      paths.push(path);
+      assert.ok(remaining.delete(path), `unexpected or repeated listing entry on ${route}: ${path}`);
+      const publishedAt = dates.get(path);
+      checkDate(one(item.find('time'), `listing date for ${path}`), publishedAt, longDate, `listing date for ${path}`);
+      listedDates.push(publishedAt);
     }
+    equal(listedDates, expectedDates, `publication order on ${route}`);
   }
-  checkPublicationList(paths, dates, 'listing entry');
 }
 
 function checkFeed(format, dates, articles) {
