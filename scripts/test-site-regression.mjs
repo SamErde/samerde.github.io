@@ -74,7 +74,7 @@ function readPage(path) {
 function readXml(path, rootName, namespace) {
   const xml = readOutput(path).toString('utf8');
   const parser = sax.parser(true, {xmlns: true});
-  parser.onerror = (error) => { throw error; };
+  parser.onerror = assert.fail;
   parser.write(xml).close();
   const $ = load(xml, {xmlMode: true});
   const documentRoot = one($.root().children(), 'XML root element');
@@ -146,7 +146,7 @@ function attribute($, selector, name) {
 
 function blogPostings(value) {
   if (!value || typeof value !== 'object') return [];
-  const types = Array.isArray(value['@type']) ? value['@type'] : [value['@type']];
+  const types = [value['@type']].flat();
   const isBlogPosting = types.some((type) => ['BlogPosting', 'https://schema.org/BlogPosting', 'http://schema.org/BlogPosting'].includes(type));
   return [...(isBlogPosting ? [value] : []), ...Object.values(value).flatMap(blogPostings)];
 }
@@ -268,19 +268,18 @@ function checkRedirect(from, to, buildEntries) {
   equal(absoluteHref(destination, 'destination canonical URL'), new URL(to, site).href, 'destination canonical URL');
 }
 
-function checkCoverage(actual, expected, label) {
-  const remaining = new Set(expected);
-  for (const path of actual) {
+function checkPublicationList(paths, dates, label) {
+  const remaining = new Set(dates.keys());
+  let previousPath = 'the start of the list';
+  let previousDate = Infinity;
+  for (const path of paths) {
     assert.ok(remaining.delete(path), `unexpected or repeated ${label}: ${path}`);
+    const date = dates.get(path);
+    assert.ok(previousDate >= date, `publication order puts ${previousPath} before ${path}`);
+    previousPath = path;
+    previousDate = date;
   }
   assert.equal(remaining.size, 0, `missing ${label}: ${[...remaining].join(', ')}`);
-}
-
-function checkOrder(paths, dates) {
-  for (const [index, current] of paths.slice(1).entries()) {
-    const previous = paths.at(index);
-    assert.ok(dates.get(previous) >= dates.get(current), `publication order puts ${previous} before ${current}`);
-  }
 }
 
 function checkArchive(dates) {
@@ -309,8 +308,7 @@ function checkArchive(dates) {
       paths.push(path);
     }
   }
-  checkCoverage(paths, new Set(dates.keys()), 'archive entry');
-  checkOrder(paths, dates);
+  checkPublicationList(paths, dates, 'archive entry');
 }
 
 function checkPagination(dates) {
@@ -319,32 +317,27 @@ function checkPagination(dates) {
   for (let page = 2; page <= pageCount; page += 1) routes.push(`/page/${page}/`);
   const paths = [];
   for (const [index, route] of routes.entries()) {
-    const pagePaths = check(route, () => {
-      const $ = readPage(route);
-      const articles = $('main article');
-      equal(articles.length, Math.min(postsPerPage, dates.size - index * postsPerPage), 'articles on listing page');
-      const navigation = [
-        ['prev', routes.slice(Math.max(0, index - 1), index), $('main a.pagination-nav__link--prev')],
-        ['next', routes.slice(index + 1, index + 2), $('main a.pagination-nav__link--next')],
-      ];
-      for (const [direction, target, anchors] of navigation) {
-        const links = anchors.toArray().map((link) => pagePath(link.attribs.href, route));
-        equal(links, target, `${direction} pagination target`);
-      }
-      return articles.toArray().map((_, index) => {
-        const item = articles.eq(index);
-        const link = one(item.find(':header > a[href]'), 'listing article title link');
-        const path = pagePath(link.attr('href'), route);
-        assert.ok(dates.has(path), `unexpected listing entry: ${path}`);
-        checkDate(one(item.find('time'), `listing date for ${path}`), dates.get(path), longDate, `listing date for ${path}`);
-        return path;
-      });
-    });
-    if (!pagePaths) return;
-    paths.push(...pagePaths);
+    const $ = readPage(route);
+    const articles = $('main article');
+    equal(articles.length, Math.min(postsPerPage, dates.size - index * postsPerPage), `article count on ${route}`);
+    const navigation = [
+      ['prev', routes.slice(Math.max(0, index - 1), index), $('main a.pagination-nav__link--prev')],
+      ['next', routes.slice(index + 1, index + 2), $('main a.pagination-nav__link--next')],
+    ];
+    for (const [direction, target, anchors] of navigation) {
+      const links = anchors.toArray().map((link) => pagePath(link.attribs.href, route));
+      equal(links, target, `${direction} pagination target on ${route}`);
+    }
+    for (let position = 0; position < articles.length; position += 1) {
+      const item = articles.eq(position);
+      const link = one(item.find(':header > a[href]'), `article title link on ${route}`);
+      const path = pagePath(link.attr('href'), route);
+      assert.ok(dates.has(path), `unexpected listing entry on ${route}: ${path}`);
+      checkDate(one(item.find('time'), `listing date for ${path}`), dates.get(path), longDate, `listing date for ${path}`);
+      paths.push(path);
+    }
   }
-  checkCoverage(paths, new Set(dates.keys()), 'listing entry');
-  checkOrder(paths, dates);
+  checkPublicationList(paths, dates, 'listing entry');
 }
 
 function checkFeed(file, dates, articles) {
@@ -389,8 +382,7 @@ function checkFeed(file, dates, articles) {
     items.set(path, {summary, body});
     paths.push(path);
   }
-  checkCoverage(paths, new Set(dates.keys()), 'feed entry');
-  checkOrder(paths, dates);
+  checkPublicationList(paths, dates, 'feed entry');
   return items;
 }
 
