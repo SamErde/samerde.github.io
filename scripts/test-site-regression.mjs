@@ -79,7 +79,7 @@ function readXml(path, rootName, namespace) {
   const $ = load(xml, {xmlMode: true});
   const documentRoot = one($.root().children(), 'XML root element');
   equal(documentRoot[0].name, rootName, 'XML root element');
-  if (namespace) equal(documentRoot.attr('xmlns'), namespace, 'XML root namespace');
+  equal(documentRoot.attr('xmlns'), namespace, 'XML root namespace');
   return $;
 }
 
@@ -121,7 +121,9 @@ function pagePath(href, from) {
 
 function dateValue(value, label) {
   const timestamp = new Date(value).getTime();
-  assert.ok(value && Number.isFinite(timestamp), `invalid ${label} ${JSON.stringify(value)}`);
+  const message = `invalid ${label} ${JSON.stringify(value)}`;
+  assert.ok(value, message);
+  assert.ok(Number.isFinite(timestamp), message);
   return timestamp;
 }
 
@@ -267,10 +269,11 @@ function checkRedirect(from, to, buildEntries) {
 }
 
 function checkCoverage(actual, expected, label) {
-  const counts = new Map();
-  for (const path of actual) counts.set(path, (counts.get(path) ?? 0) + 1);
-  for (const path of expected) equal(counts.get(path) ?? 0, 1, `${label} count for ${path}`);
-  for (const path of counts.keys()) assert.ok(expected.has(path), `unexpected ${label}: ${path}`);
+  const remaining = new Set(expected);
+  for (const path of actual) {
+    assert.ok(remaining.delete(path), `unexpected or repeated ${label}: ${path}`);
+  }
+  assert.equal(remaining.size, 0, `missing ${label}: ${[...remaining].join(', ')}`);
 }
 
 function checkOrder(paths, dates) {
@@ -310,26 +313,23 @@ function checkArchive(dates) {
   checkOrder(paths, dates);
 }
 
-function listingPath(page) {
-  return page === 1 ? '/' : `/page/${page}/`;
-}
-
 function checkPagination(dates) {
   const pageCount = Math.ceil(dates.size / postsPerPage);
+  const routes = ['/'];
+  for (let page = 2; page <= pageCount; page += 1) routes.push(`/page/${page}/`);
   const paths = [];
-  for (let page = 1; page <= pageCount; page += 1) {
-    const route = listingPath(page);
+  for (const [index, route] of routes.entries()) {
     const pagePaths = check(route, () => {
       const $ = readPage(route);
       const articles = $('main article');
-      equal(articles.length, Math.min(postsPerPage, dates.size - (page - 1) * postsPerPage), 'articles on listing page');
+      equal(articles.length, Math.min(postsPerPage, dates.size - index * postsPerPage), 'articles on listing page');
       const navigation = [
-        ['prev', page - 1, $('main a.pagination-nav__link--prev')],
-        ['next', page + 1, $('main a.pagination-nav__link--next')],
+        ['prev', routes.slice(Math.max(0, index - 1), index), $('main a.pagination-nav__link--prev')],
+        ['next', routes.slice(index + 1, index + 2), $('main a.pagination-nav__link--next')],
       ];
       for (const [direction, target, anchors] of navigation) {
         const links = anchors.toArray().map((link) => pagePath(link.attribs.href, route));
-        equal(links, target < 1 || target > pageCount ? [] : [listingPath(target)], `${direction} pagination target`);
+        equal(links, target, `${direction} pagination target`);
       }
       return articles.toArray().map((_, index) => {
         const item = articles.eq(index);

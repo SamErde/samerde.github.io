@@ -2,11 +2,6 @@ import assert from 'node:assert/strict';
 import {readFileSync, realpathSync, statSync} from 'node:fs';
 import {isAbsolute, relative, resolve, sep} from 'node:path';
 
-function canonicalPath(file) {
-  // eslint-disable-next-line security/detect-non-literal-fs-filename -- Resolve both paths for the containment check.
-  return realpathSync(file);
-}
-
 function checkContained(directory, file, path) {
   const child = relative(directory, file);
   const [firstSegment] = child.split(sep, 1);
@@ -18,13 +13,16 @@ function checkContained(directory, file, path) {
 
 export function findLocalFile(directory, path) {
   try {
-    const realDirectory = canonicalPath(directory);
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- Resolve the explicitly selected directory.
+    const realDirectory = realpathSync(directory);
     const candidate = resolve(realDirectory, path);
     checkContained(realDirectory, candidate, path);
-    const file = canonicalPath(candidate);
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- Check the resolved candidate for symlink escapes below.
+    const file = realpathSync(candidate);
     checkContained(realDirectory, file, path);
     // eslint-disable-next-line security/detect-non-literal-fs-filename -- The canonical file is inside the selected directory.
-    return statSync(file).isFile() ? file : undefined;
+    assert.ok(statSync(file).isFile(), `expected a regular file: ${path}`);
+    return file;
   } catch (error) {
     if (['ENOENT', 'ENOTDIR'].includes(error.code)) return undefined;
     throw error;
