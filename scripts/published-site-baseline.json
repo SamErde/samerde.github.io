@@ -1,0 +1,24 @@
+{
+  "articles": {
+    "/2023-12-08-return-multiple-objects-from-a-powershell-function/": "2023-12-08",
+    "/2024-03-21-services-included-in-microsoft-365-e5-developer-plan/": "2024-03-21",
+    "/2024-09-05-benefits-of-removing-the-az-and-microsoft-graph-powershell-modules/": "2024-09-05",
+    "/2024-11-20-how-to-get-active-directory-trust-details-in-powershell/": "2024-11-20",
+    "/2024-12-09-Revisiting-Join-Path-in-PowerShell/": "2024-12-09",
+    "/2024-12-30-creating-an-it-systems-management-user-group-for-charlotte/": "2024-12-30",
+    "/2025-02-17-using-obsolete-parameters-in-powershell/": "2025-02-17",
+    "/2025-06-20-using-mar-as-a-secure-repository/": "2025-06-20",
+    "/2025-07-09-installing-powershell-with-the-dotnet-tool/": "2025-07-09",
+    "/2025-10-16-windows-update-kb5066835-authentication-problems/": "2025-10-16",
+    "/2026-01-26-setting-up-your-powershell-development-environment-part-1/": "2026-01-26",
+    "/2026-03-18-new-microsoft-graph-sovereign-cloud-partner-environments/": "2026-03-18",
+    "/2026-06-13-what-impact-do-you-have-on-your-community/": "2026-06-13",
+    "/2026-12-05-introducing-personas/": "2026-12-05"
+  },
+  "redirects": {
+    "/2024-12-09-revisiting-join-path-in-powershell/": "/2024-12-09-Revisiting-Join-Path-in-PowerShell/",
+    "/2026-01-26-setting-up-your-powershell-development-environment-part-1-copy/": "/2026-01-26-setting-up-your-powershell-development-environment-part-1/",
+    "/2026-03-18-new-microsoft-graph-soverign-cloud-partner-environments/": "/2026-03-18-new-microsoft-graph-sovereign-cloud-partner-environments/",
+    "/aboutme/": "/about/"
+  }
+}

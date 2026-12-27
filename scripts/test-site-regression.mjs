@@ -1,0 +1,429 @@
+import assert from 'node:assert/strict';
+import {existsSync, readFileSync, readdirSync, statSync} from 'node:fs';
+import {isAbsolute, relative, resolve, sep} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {isDeepStrictEqual, parseArgs} from 'node:util';
+import {parseBlogFileName} from '@docusaurus/plugin-content-blog/lib/blogUtils.js';
+import {validateBlogPostFrontMatter} from '@docusaurus/plugin-content-blog/lib/frontMatter.js';
+import {
+  DEFAULT_PARSE_FRONT_MATTER,
+  GlobExcludeDefault,
+  Globby,
+  loadFreshModule,
+  normalizeUrl,
+  parseMarkdownFile,
+} from '@docusaurus/utils';
+import {load} from 'cheerio';
+import {imageSize} from 'image-size';
+import sax from 'sax';
+import baseline from './published-site-baseline.json' with {type: 'json'};
+
+const site = 'https://day3bits.com';
+const projectPaths = ['/DLLPickle/', '/TheCleaners/', '/PSPreworkout/'];
+const postsPerPage = 10;
+const longDate = new Intl.DateTimeFormat('en-US', {dateStyle: 'long', timeZone: 'UTC'});
+const archiveDate = new Intl.DateTimeFormat('en-US', {month: 'short', day: 'numeric', timeZone: 'UTC'});
+const root = fileURLToPath(new URL('../', import.meta.url));
+const contentDir = resolve(root, 'blog');
+const {values} = parseArgs({options: {'build-dir': {type: 'string'}}});
+const buildDir = values['build-dir'] ? resolve(values['build-dir']) : resolve(root, 'build');
+const failures = [];
+
+function check(location, verify) {
+  try {
+    return verify();
+  } catch (error) {
+    failures.push(`${location}: ${error.message}`);
+  }
+}
+
+function readOutput(path) {
+  const file = resolve(buildDir, decodeURIComponent(path).replace(/^\/+/, ''));
+  const child = relative(buildDir, file);
+  assert.ok(child && !isAbsolute(child) && child !== '..' && !child.startsWith(`..${sep}`), `invalid output path ${path}`);
+  assert.ok(statSync(file, {throwIfNoEntry: false})?.isFile(), `missing generated file ${path}`);
+  return readFileSync(file);
+}
+
+function readPage(path) {
+  return load(readOutput(`${path}index.html`));
+}
+
+function readXml(path, rootName, namespace) {
+  const xml = readOutput(path).toString('utf8');
+  const parser = sax.parser(true, {xmlns: true});
+  parser.onerror = (error) => { throw error; };
+  parser.write(xml).close();
+  const $ = load(xml, {xmlMode: true});
+  const documentRoot = one($.root().children(), 'XML root element');
+  equal(documentRoot[0].name, rootName, 'XML root element');
+  if (namespace) equal(documentRoot.attr('xmlns'), namespace, 'XML root namespace');
+  return $;
+}
+
+function one(elements, label) {
+  assert.ok(elements.length === 1, `expected one ${label}, found ${elements.length}`);
+  return elements;
+}
+
+function equal(value, expected, label) {
+  assert.ok(isDeepStrictEqual(value, expected),
+    `${label}: expected ${JSON.stringify(expected)}, found ${JSON.stringify(value)}`);
+}
+
+function siteUrl(href, from) {
+  assert.ok(href, 'missing URL');
+  const url = new URL(href, site + from);
+  equal(url.origin, site, `origin for ${href}`);
+  return url;
+}
+
+function pagePath(href, from) {
+  const url = siteUrl(href, from);
+  assert.ok(!url.search && !url.hash, `expected a page URL, found ${href}`);
+  return url.pathname;
+}
+
+function dateValue(value, label) {
+  const timestamp = new Date(value).getTime();
+  assert.ok(value && Number.isFinite(timestamp), `invalid ${label} ${JSON.stringify(value)}`);
+  return timestamp;
+}
+
+function day(timestamp) {
+  return new Date(timestamp).toISOString().slice(0, 10);
+}
+
+function checkDate(time, expected, format, label) {
+  equal(dateValue(time.attr('datetime'), label), expected, `${label} timestamp`);
+  equal(normalizeText(time.text()), format.format(expected), `${label} label`);
+}
+
+function normalizeText(value) {
+  return value.trim().replace(/\s+/g, ' ');
+}
+
+function attribute($, selector, name) {
+  return one($(selector), selector).attr(name);
+}
+
+function blogPostings(value) {
+  if (!value || typeof value !== 'object') return [];
+  const types = Array.isArray(value['@type']) ? value['@type'] : [value['@type']];
+  const isBlogPosting = types.some((type) => ['BlogPosting', 'https://schema.org/BlogPosting', 'http://schema.org/BlogPosting'].includes(type));
+  return [...(isBlogPosting ? [value] : []), ...Object.values(value).flatMap(blogPostings)];
+}
+
+async function readArticles() {
+  const articles = new Map();
+  const files = await Globby('**/*.{md,mdx}', {cwd: contentDir, ignore: GlobExcludeDefault});
+  for (const file of files.sort()) {
+    const filePath = resolve(contentDir, file);
+    const {frontMatter: fields, contentTitle} = await parseMarkdownFile({
+      filePath,
+      fileContent: readFileSync(filePath, 'utf8'),
+      parseFrontMatter: DEFAULT_PARSE_FRONT_MATTER,
+      removeContentTitle: true,
+    });
+    const frontMatter = validateBlogPostFrontMatter(fields);
+    if (frontMatter.draft) continue;
+
+    // Use the generator's filename and front matter rules for new source files.
+    // The committed historical expectations are independent of those rules.
+    const inferred = parseBlogFileName(file);
+    const slug = normalizeUrl(['/', frontMatter.slug ?? inferred.slug]);
+    const path = pagePath(`${slug.replace(/\/+$/, '')}/`, '/');
+    const date = typeof frontMatter.date === 'string' ? `${frontMatter.date}Z` : frontMatter.date;
+    const article = {
+      title: frontMatter.title ?? contentTitle ?? inferred.text,
+      description: frontMatter.description,
+      date: date ?? inferred.date,
+      unlisted: frontMatter.unlisted,
+      // The current generator normalizes public routes, but structured data
+      // still uses the source permalink, which can omit the trailing slash.
+      schemaUrl: site + slug,
+    };
+    assert.ok(!articles.has(path), `${file}: duplicate article route ${path}`);
+    articles.set(path, article);
+  }
+  return articles;
+}
+
+function checkArticle(path, article) {
+  const $ = readPage(path);
+  equal(attribute($, 'head link[rel="canonical"]', 'href'), site + path, 'canonical URL');
+  equal(normalizeText(one($('h1'), 'article H1').text()), normalizeText(article.title), 'article H1');
+  const description = attribute($, 'head meta[name="description"]', 'content')?.trim();
+  assert.ok(description, 'missing article description');
+  if (article.description !== undefined) {
+    equal(normalizeText(description), normalizeText(article.description), 'article description');
+  }
+  const image = siteUrl(attribute($, 'head meta[property="og:image"]', 'content'), path);
+  assert.ok(/\.(?:avif|gif|jpe?g|png|svg|webp)$/i.test(image.pathname), `invalid social image URL ${image.href}`);
+  const imageData = readOutput(image.pathname);
+  try {
+    const {width, height} = imageSize(imageData);
+    assert.ok(width > 0 && height > 0, 'missing image dimensions');
+  } catch (error) {
+    throw new Error(`invalid social image ${image.pathname}: ${error.message}`, {cause: error});
+  }
+
+  const date = dateValue(attribute($, 'head meta[property="article:published_time"]', 'content'), 'article publication date');
+  if (Object.hasOwn(baseline.articles, path)) {
+    equal(day(date), baseline.articles[path], 'original publication date');
+  }
+  if (article.date !== undefined) {
+    equal(date, dateValue(article.date, 'source publication date'), 'article publication timestamp');
+  }
+  const publication = $('article header time').first();
+  assert.ok(publication.length, 'missing visible publication date');
+  checkDate(publication, date, longDate, 'article byline publication date');
+
+  const postings = $('script[type="application/ld+json"]').toArray().flatMap((script) =>
+    blogPostings(JSON.parse($(script).text())),
+  );
+  equal(postings.length, 1, 'BlogPosting record count');
+  const [posting] = postings;
+  equal(posting.url, article.schemaUrl, 'BlogPosting URL');
+  equal(posting['@id'], article.schemaUrl, 'BlogPosting ID');
+  equal(normalizeText(posting.headline ?? ''), normalizeText(article.title), 'BlogPosting headline');
+  equal(normalizeText(posting.description ?? ''), normalizeText(description), 'BlogPosting description');
+  equal(dateValue(posting.datePublished, 'BlogPosting datePublished'), date, 'BlogPosting publication date');
+  return date;
+}
+
+function checkRedirect(from, to) {
+  // Docusaurus omits the case-only alias when both spellings resolve to the same file.
+  const aliasDirectory = from.slice(1, -1);
+  if (from.toLowerCase() === to.toLowerCase() &&
+      !readdirSync(buildDir).includes(aliasDirectory) &&
+      existsSync(resolve(buildDir, aliasDirectory, 'index.html'))) return;
+
+  const $ = readPage(from);
+  equal(pagePath(attribute($, 'head link[rel="canonical"]', 'href'), from), to, 'redirect canonical target');
+  const scripts = $('script:not([src])').filter((_, element) => {
+    const type = ($(element).attr('type') ?? '').trim().toLowerCase();
+    return ['', 'text/javascript', 'application/javascript', 'module'].includes(type);
+  });
+  const script = one(scripts, 'executable inline redirect script').text().trim();
+  // The production templates assign the target and forward both parts of the old URL.
+  const assignment = script.match(/^window\.location\.href\s*=\s*(['"])([^'"]+)\1\s*\+\s*window\.location\.search\s*\+\s*window\.location\.hash;?$/);
+  assert.ok(assignment, 'redirect script must forward the query and fragment');
+  equal(pagePath(assignment[2], from), to, 'JavaScript redirect target');
+  if (from === '/aboutme/') {
+    equal($('meta[http-equiv="refresh"]').length, 0, 'About fallback meta refresh count');
+    const link = one($('main a[href]'), 'About fallback link');
+    assert.ok(link.text().trim(), 'About fallback link has no label');
+    equal(pagePath(link.attr('href'), from), to, 'About fallback target');
+  } else {
+    const refresh = attribute($, 'head meta[http-equiv="refresh"]', 'content')?.match(/^0;\s*url=(.+)$/i);
+    assert.ok(refresh, 'expected an immediate meta refresh');
+    equal(pagePath(refresh[1], from), to, 'meta refresh target');
+  }
+  equal(attribute(readPage(to), 'head link[rel="canonical"]', 'href'), site + to, 'destination canonical URL');
+}
+
+function checkCoverage(actual, expected, label) {
+  const counts = new Map();
+  for (const path of actual) counts.set(path, (counts.get(path) ?? 0) + 1);
+  for (const path of expected) equal(counts.get(path) ?? 0, 1, `${label} count for ${path}`);
+  for (const path of counts.keys()) assert.ok(expected.has(path), `unexpected ${label}: ${path}`);
+}
+
+function checkOrder(paths, dates) {
+  for (let index = 1; index < paths.length; index += 1) {
+    const previous = paths[index - 1];
+    const current = paths[index];
+    assert.ok(dates.get(previous) >= dates.get(current), `publication order puts ${previous} before ${current}`);
+  }
+}
+
+function checkArchive(dates) {
+  const $ = readPage('/archive/');
+  const years = [...new Set([...dates.values()].map((date) => day(date).slice(0, 4)))].sort().reverse();
+  const links = $('main nav a').toArray().map((a) => siteUrl($(a).attr('href'), '/archive/').href);
+  equal(links, years.map((year) => `${site}/archive/#${year}`), 'year jump targets');
+  const groups = $('main section[aria-labelledby]').toArray();
+  equal(groups.map((section) => $(section).attr('aria-labelledby')), years, 'archive year groups');
+  const paths = [];
+  for (const [index, year] of years.entries()) {
+    const section = $(groups[index]);
+    one($(`[id="${year}"]`), `archive year ID #${year}`);
+    const heading = one(section.children('h2'), `heading for #${year}`);
+    equal(heading.attr('id'), year, 'year heading ID');
+    equal(heading.text().trim(), year, 'year heading label');
+    for (const item of section.find('li').toArray()) {
+      const row = $(item);
+      const link = one(row.find('a'), 'archive article link');
+      const path = pagePath(link.attr('href'), '/archive/');
+      assert.ok(link.text().trim(), `archive link has no title for ${path}`);
+      assert.ok(dates.has(path), `unexpected archive entry: ${path}`);
+      equal(day(dates.get(path)).slice(0, 4), year, `archive year for ${path}`);
+      checkDate(one(row.find('time'), `archive date for ${path}`), dates.get(path), archiveDate, `archive date for ${path}`);
+      paths.push(path);
+    }
+  }
+  checkCoverage(paths, new Set(dates.keys()), 'archive entry');
+  checkOrder(paths, dates);
+}
+
+function listingPath(page) {
+  return page === 1 ? '/' : `/page/${page}/`;
+}
+
+function checkPagination(dates) {
+  const pageCount = Math.ceil(dates.size / postsPerPage);
+  const paths = [];
+  for (let page = 1; page <= pageCount; page += 1) {
+    const route = listingPath(page);
+    const pagePaths = check(route, () => {
+      const $ = readPage(route);
+      const articles = $('main article').toArray();
+      equal(articles.length, Math.min(postsPerPage, dates.size - (page - 1) * postsPerPage), 'articles on listing page');
+      for (const [direction, target] of [['prev', page - 1], ['next', page + 1]]) {
+        const links = $(`main a.pagination-nav__link--${direction}`).toArray().map((link) =>
+          pagePath($(link).attr('href'), route),
+        );
+        equal(links, target < 1 || target > pageCount ? [] : [listingPath(target)], `${direction} pagination target`);
+      }
+      return articles.map((article) => {
+        const item = $(article);
+        const link = one(item.find(':header > a[href]'), 'listing article title link');
+        const path = pagePath(link.attr('href'), route);
+        assert.ok(dates.has(path), `unexpected listing entry: ${path}`);
+        checkDate(one(item.find('time'), `listing date for ${path}`), dates.get(path), longDate, `listing date for ${path}`);
+        return path;
+      });
+    });
+    if (!pagePaths) return;
+    paths.push(...pagePaths);
+  }
+  checkCoverage(paths, new Set(dates.keys()), 'listing entry');
+  checkOrder(paths, dates);
+}
+
+function checkFeed(file, dates, articles) {
+  const atom = file === '/atom.xml';
+  const $ = atom ? readXml(file, 'feed', 'http://www.w3.org/2005/Atom') : readXml(file, 'rss');
+  if (!atom) {
+    equal($('rss').attr('version'), '2.0', 'RSS version');
+    equal($('rss').attr('xmlns:content'), 'http://purl.org/rss/1.0/modules/content/', 'RSS content namespace');
+  }
+  const entries = atom ? $('feed > entry') : $('rss > channel > item');
+  const items = new Map();
+  const paths = [];
+  for (const entry of entries.toArray()) {
+    const row = $(entry);
+    const link = atom ? one(row.children('link:not([rel]), link[rel="alternate"]'), 'Atom entry link').attr('href')
+      : one(row.children('link'), 'RSS entry link').text();
+    const path = pagePath(link, file);
+    equal(link, site + path, `feed link for ${path}`);
+    equal(one(row.children(atom ? 'id' : 'guid'), `feed ID for ${path}`).text(), site + path, `feed ID for ${path}`);
+    assert.ok(dates.has(path), `unexpected feed entry ${path}`);
+    equal(one(row.children('title'), `feed title for ${path}`).text(), articles.get(path).title, `feed title for ${path}`);
+    // Docusaurus puts publication time in Atom updated when it has no separate published value.
+    const dateTag = atom ? (row.children('published').length ? 'published' : 'updated') : 'pubDate';
+    const published = dateValue(one(row.children(dateTag), `feed date for ${path}`).text(), `feed date for ${path}`);
+    const articleDate = dates.get(path);
+    // RSS pubDate has whole-second resolution, while Atom retains milliseconds.
+    equal(published, atom ? articleDate : Math.floor(articleDate / 1000) * 1000, `feed publication date for ${path}`);
+    const summary = one(row.children(atom ? 'summary' : 'description'), `feed summary for ${path}`).text();
+    if (articles.get(path).description !== undefined) {
+      equal(normalizeText(summary), normalizeText(articles.get(path).description), `feed summary for ${path}`);
+    }
+    const content = one(row.children(atom ? 'content' : 'content\\:encoded'), `feed body for ${path}`);
+    if (atom) equal(content.attr('type'), 'html', `Atom content type for ${path}`);
+    const body = content.text();
+    assert.ok(body.trim(), `empty feed body for ${path}`);
+    items.set(path, {summary, body});
+    paths.push(path);
+  }
+  checkCoverage(paths, new Set(dates.keys()), 'feed entry');
+  checkOrder(paths, dates);
+  return items;
+}
+
+function checkSitemap(dates) {
+  const $ = readXml('/sitemap.xml', 'urlset', 'http://www.sitemaps.org/schemas/sitemap/0.9');
+  const locations = $('urlset > url > loc').toArray().map((loc) => $(loc).text());
+  for (const path of dates.keys()) {
+    equal(locations.filter((location) => location === site + path).length, 1, `sitemap entry count for ${path}`);
+  }
+}
+
+function checkProjects() {
+  const $ = readPage('/projects/');
+  const directories = readdirSync(buildDir).map((entry) => entry.toLowerCase());
+  for (const path of projectPaths) {
+    const caseKey = path.slice(1, -1).toLowerCase();
+    assert.ok(!directories.includes(caseKey), `separately hosted route ${path} is in the blog build`);
+    for (const scope of ['nav.navbar', 'main']) {
+      const links = $(`${scope} a[href]`).toArray().map((link) => new URL($(link).attr('href'), site + '/projects/'));
+      const destinations = links.filter((url) =>
+        url.origin === site && url.pathname.replace(/^\/|\/$/g, '').toLowerCase() === caseKey,
+      );
+      assert.ok(destinations.length, `missing ${scope} project link to ${path}`);
+      for (const url of destinations) equal(url.href, site + path, `${scope} project URL`);
+    }
+  }
+}
+
+async function main() {
+  assert.ok(existsSync(resolve(buildDir, 'index.html')), 'production build is missing; run npm run build first');
+  const articles = await readArticles();
+  const dates = new Map();
+  for (const path of Object.keys(baseline.articles)) {
+    check(path, () => {
+      const article = articles.get(path);
+      assert.ok(article && !article.unlisted, 'previously published article is missing from listed source posts');
+    });
+  }
+  for (const [path, article] of articles) {
+    check(path, () => {
+      const date = checkArticle(path, article);
+      if (!article.unlisted) dates.set(path, date);
+    });
+  }
+  for (const [from, to] of Object.entries(baseline.redirects)) {
+    check(from, () => checkRedirect(from, to));
+  }
+  // Article failures already name the source route. Avoid cascading list and feed errors.
+  if (dates.size === [...articles.values()].filter((article) => !article.unlisted).length) {
+    check('/archive/', () => checkArchive(dates));
+    check('article pagination', () => checkPagination(dates));
+    check('/sitemap.xml', () => checkSitemap(dates));
+    const rss = check('/rss.xml', () => checkFeed('/rss.xml', dates, articles));
+    const atom = check('/atom.xml', () => checkFeed('/atom.xml', dates, articles));
+    if (rss && atom) {
+      for (const [path, item] of rss) {
+        check(path, () => assert.ok(isDeepStrictEqual(item, atom.get(path)), 'RSS and Atom summary or body differ'));
+      }
+    }
+  }
+  check('/feed.xml', () => assert.ok(readOutput('/feed.xml').equals(readOutput('/rss.xml')), 'legacy feed differs from /rss.xml'));
+  check('/projects/', checkProjects);
+  const {customFields} = await loadFreshModule(resolve(root, 'docusaurus.config.js'));
+  check('Giscus configuration', () => {
+    const expected = {
+      hostname: 'https://giscus.app',
+      repository: 'samerde/samerde.github.io',
+      repositoryId: 'R_kgDOK3A-Qg',
+      category: 'Announcements',
+      categoryId: 'DIC_kwDOK3A-Qs4CvalR',
+      mapping: 'pathname',
+    };
+    for (const [field, value] of Object.entries(expected)) equal(customFields?.giscus?.[field], value, field);
+  });
+
+  if (failures.length) {
+    console.error(failures.join('\n'));
+    process.exitCode = 1;
+  } else {
+    console.log(`Production site regression checks passed (${dates.size} listed articles).`);
+  }
+}
+
+await main().catch((error) => {
+  console.error(error.message);
+  process.exitCode = 1;
+});
