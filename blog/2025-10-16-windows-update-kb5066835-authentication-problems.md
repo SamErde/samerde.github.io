@@ -10,7 +10,7 @@ last_update:
 update_summary: 'Linked to Microsoft’s fix for the HTTP.sys issue and moved the temporary rollback commands to Git history.'
 ---
 
-> **Resolved October 28, 2025.** Microsoft addressed the Windows 11 HTTP.sys issue that could interrupt localhost connections in the October 28 preview update [KB5067036](https://support.microsoft.com/en-us/servicing/os/windows-11/2025/10/october-28-2025-kb5067036-os-builds-26200-7019-and-26100-7019-preview). Similar Teams sign-in errors can have other causes.
+> **Resolved October 28, 2025.** Microsoft addressed the Windows 11 HTTP.sys issue that could interrupt localhost connections in the October 28 preview update [KB5067036](https://support.microsoft.com/en-us/servicing/os/windows-11/2025/10/october-28-2025-kb5067036-os-builds-26200-7019-and-26100-7019-preview). Leave installed updates in place if you’re troubleshooting this today. Similar Teams sign-in errors can have other causes.
 >
 > **Did you use the original workaround?** If you’re unsure whether you received later updates, check Windows Update or ask your IT team to confirm your device is current. For this issue, [Microsoft recommends](https://support.microsoft.com/en-us/servicing/os/windows-11/2025/10/october-14-2025-kb5066835-os-builds-26200-6899-and-26100-6899) installing any applicable updates and restarting the computer, even if there’s nothing to install.
 
