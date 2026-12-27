@@ -24,12 +24,12 @@ function groupTopics(tags, groups) {
       const tag = remaining.get(permalink);
       remaining.delete(permalink);
       return tag ? [tag] : [];
-    }),
+    })
   }));
   sections.push({
     id: 'other-topics',
     label: 'Other topics',
-    tags: [...remaining.values()].sort((left, right) => left.label.localeCompare(right.label)),
+    tags: [...remaining.values()].sort((left, right) => left.label.localeCompare(right.label))
   });
   return sections.filter((section) => section.tags.length > 0);
 }
@@ -65,7 +65,7 @@ export default function BlogTagsListPage({tags, sidebar}) {
                       rel="tag"
                       href={permalink}
                       title={description}
-                      className={styles.topicLink}
+                      className={styles['topic-link']}
                       aria-label={`${topic}, ${count} ${count === 1 ? 'post' : 'posts'}`}
                     >
                       {topic}

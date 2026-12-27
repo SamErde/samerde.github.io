@@ -1,29 +1,21 @@
 import path from 'node:path';
-import {getLocaleConfig, getPluginI18nPath, normalizeUrl} from '@docusaurus/utils';
-import {getTagsFile, getTagsFilePathsToWatch} from '@docusaurus/utils-validation';
+import {
+  getContentPathList,
+  getLocaleConfig,
+  getPluginI18nPath,
+  normalizeUrl,
+  readDataFile,
+} from '@docusaurus/utils';
+import {getTagsFile, getTagsFilePathsToWatch, Joi} from '@docusaurus/utils-validation';
 
-const groups = [
-  {
-    id: 'powershell-development',
-    label: 'PowerShell & Development',
-    tagIds: ['powershell', 'scripting', 'dotnet', 'development', 'git', 'productivity'],
-  },
-  {
-    id: 'microsoft-cloud',
-    label: 'Microsoft Cloud',
-    tagIds: ['microsoft-365', 'microsoft-graph', 'azure', 'microsoft-teams'],
-  },
-  {
-    id: 'identity-security',
-    label: 'Identity & Security',
-    tagIds: ['active-directory', 'pki', 'windows', 'issue'],
-  },
-  {
-    id: 'community',
-    label: 'Community',
-    tagIds: ['community', 'user-group'],
-  },
-];
+const topicGroupsFile = 'topic-groups.yml';
+const topicGroupsSchema = Joi.array().items(
+  Joi.object({
+    id: Joi.string().pattern(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).invalid('other-topics').required(),
+    label: Joi.string().required(),
+    tagIds: Joi.array().items(Joi.string()).unique().required(),
+  }),
+).unique('id').required();
 
 export default function blogTopicGroups({siteDir, localizationDir, i18n, baseUrl}) {
   const contentPaths = {
@@ -36,17 +28,27 @@ export default function blogTopicGroups({siteDir, localizationDir, i18n, baseUrl
 
   return {
     name: 'blog-topic-groups',
-    getPathsToWatch: () => getTagsFilePathsToWatch(tagsOptions),
+    getPathsToWatch: () => [
+      ...getTagsFilePathsToWatch(tagsOptions),
+      ...getContentPathList(contentPaths).map((directory) => path.join(directory, topicGroupsFile)),
+    ],
     async loadContent() {
-      const tags = await getTagsFile(tagsOptions);
+      const [tags, groupData] = await Promise.all([
+        getTagsFile(tagsOptions),
+        readDataFile({contentPaths, filePath: topicGroupsFile}),
+      ]);
+      const groups = Joi.attempt(groupData, topicGroupsSchema, topicGroupsFile);
       // The blog index receives permalinks rather than the keys from tags.yml.
+      const permalinksById = new Map(
+        Object.entries(tags ?? {}).map(([id, {permalink}]) => [
+          id,
+          normalizeUrl([baseUrl, 'tags', permalink]).replace(/\/$/, ''),
+        ]),
+      );
       return groups.map(({id, label, tagIds}) => ({
         id,
         label,
-        permalinks: tagIds.flatMap((tagId) => {
-          const tag = tags?.[tagId];
-          return tag ? [normalizeUrl([baseUrl, 'tags', tag.permalink]).replace(/\/$/, '')] : [];
-        }),
+        permalinks: tagIds.map((tagId) => permalinksById.get(tagId)).filter(Boolean),
       }));
     },
     async contentLoaded({content, actions}) {

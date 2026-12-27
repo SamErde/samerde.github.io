@@ -1,8 +1,11 @@
 // @ts-check
 
-const lightCodeTheme = require('prism-react-renderer').themes.github;
-const darkCodeTheme = require('prism-react-renderer').themes.dracula;
-const {projectMenu, projectFooterGroup} = require('./src/projectCatalog.mjs');
+import {createRequire} from 'node:module';
+import {themes} from 'prism-react-renderer';
+import {projectMenu, projectFooterGroup} from './src/projectCatalog.mjs';
+
+const resolveFromConfig = createRequire(import.meta.url).resolve;
+const {github: lightCodeTheme, dracula: darkCodeTheme} = themes;
 
 const siteUrl = 'https://day3bits.com';
 const joinPathPost = '/2024-12-09-Revisiting-Join-Path-in-PowerShell/';
@@ -18,7 +21,7 @@ const blogRedirects = [
 ];
 // On a case-insensitive checkout this URL already resolves to the article.
 try {
-  require.resolve('./blog/2024-12-09-revisiting-join-path-in-powershell.md');
+  resolveFromConfig('./blog/2024-12-09-revisiting-join-path-in-powershell.md');
 } catch (error) {
   if (error.code !== 'MODULE_NOT_FOUND') throw error;
   blogRedirects.push({from: joinPathPost.toLowerCase(), to: joinPathPost});
@@ -67,7 +70,7 @@ const config = {
     },
   },
   plugins: [
-    require.resolve('./src/plugins/blogTopicGroups.mjs'),
+    resolveFromConfig('./src/plugins/blogTopicGroups.mjs'),
     'docusaurus-plugin-image-zoom',
     ['@docusaurus/plugin-client-redirects', {redirects: blogRedirects}],
   ],
@@ -77,7 +80,7 @@ const config = {
       /** @type {import('@docusaurus/preset-classic').Options} */
       ({
         docs: false,
-        theme: {customCss: require.resolve('./src/css/custom.css')},
+        theme: {customCss: resolveFromConfig('./src/css/custom.css')},
         blog: {
           routeBasePath: '/',
           // Editorial dates are explicit. Docusaurus otherwise falls back to Git.
@@ -178,4 +181,4 @@ const config = {
     }),
 };
 
-module.exports = config;
+export default config;

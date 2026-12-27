@@ -14,11 +14,11 @@
   padding: 0;
 }
 
-.topics li[id] {
+.topics > [id] {
   scroll-margin-top: calc(var(--ifm-navbar-height) + 1rem);
 }
 
-.topicLink {
+.topic-link {
   display: inline-flex;
   min-height: 2.5rem;
   align-items: center;
@@ -28,7 +28,7 @@
   padding: 0.25rem 0.6rem;
 }
 
-.topicLink:hover {
+.topic-link:hover {
   border-color: var(--ifm-link-color);
 }
 

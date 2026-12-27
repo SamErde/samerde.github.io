@@ -1,0 +1,38 @@
+# Group assignments use keys from tags.yml. Unassigned active tags appear in Other topics.
+- id: powershell-development
+  label: PowerShell & Development
+  tagIds:
+    - powershell
+    - scripting
+    - automation
+    - dotnet
+    - development
+    - git
+    - productivity
+
+- id: microsoft-cloud
+  label: Microsoft Cloud
+  tagIds:
+    - microsoft-365
+    - m365
+    - microsoft-graph
+    - azure
+    - microsoft-teams
+
+- id: identity-security
+  label: Identity & Security
+  tagIds:
+    - active-directory
+    - entra-id
+    - defender
+    - security
+    - kql
+    - pki
+    - windows
+    - issue
+
+- id: community
+  label: Community
+  tagIds:
+    - community
+    - user-group
