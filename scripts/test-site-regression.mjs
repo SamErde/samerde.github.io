@@ -80,8 +80,11 @@ function siteUrl(href, from) {
 }
 
 function absoluteHref(href, label) {
+  const protocol = 'https://';
   const message = `${label}: expected an absolute HTTPS URL, found ${JSON.stringify(href)}`;
-  assert.ok(typeof href === 'string' && /^https:\/\/[^/?#\\\s]/i.test(href), message);
+  assert.ok(typeof href === 'string' && href.slice(0, protocol.length).toLowerCase() === protocol, message);
+  const firstAuthorityCharacter = href.charAt(protocol.length);
+  assert.ok(firstAuthorityCharacter.trim() && !['/', '\\', '?', '#'].includes(firstAuthorityCharacter), message);
   try {
     return new URL(href).href;
   } catch {
