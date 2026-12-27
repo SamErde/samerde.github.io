@@ -23,8 +23,7 @@ function groupByPublicationYear(blogPosts) {
 }
 
 export default function BlogArchivePage({archive}) {
-  const {siteConfig} = useDocusaurusContext();
-  const {blogPostsPerPage} = siteConfig.customFields;
+  const {blogPostsPerPage} = useDocusaurusContext().siteConfig.customFields;
   const title = translate({id: 'blog.archive.title', message: 'Articles'});
   const description = translate({
     id: 'blog.archive.description',
@@ -60,7 +59,9 @@ export default function BlogArchivePage({archive}) {
           </section>
         ))}
         {archive.blogPosts.length > blogPostsPerPage && (
-          <Link to="/page/2/">Earlier writing (page 2)</Link>
+          <Link to="/page/2/">
+            {translate({id: 'blog.archive.earlierWriting', message: 'Earlier writing (page 2)'})}
+          </Link>
         )}
       </main>
     </Layout>
