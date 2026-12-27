@@ -1,6 +1,7 @@
 ---
 title: About Sam Erde
 description: Sam Erde is a Microsoft 365 security consultant, PowerShell developer, and Microsoft MVP.
+wrapperClassName: mdx-wrapper about-profile-page
 mdx:
   format: mdx
 ---
