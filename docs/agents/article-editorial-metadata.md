@@ -1,6 +1,6 @@
 # Editorial metadata for technical articles
 
-The article byline labels the original publication date and shows correction and review dates when supplied. Use the relevant topic tags from `blog/tags.yml` to identify a technical article. Community and user-group tags alone keep the standard byline.
+The article byline labels the original publication date and shows correction and review dates when supplied. Use the relevant topic tags from `blog/tags.yml` to identify a technical article. Tags in the catalog qualify by their normalized permalink. Posts tagged only with community, user-group, or productivity keep the standard byline.
 
 | Field | Evidence to record |
 | --- | --- |

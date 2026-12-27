@@ -1,24 +1,20 @@
-const technicalTags = new Set([
-  'active-directory',
-  'automation',
-  'azure',
-  'defender',
-  'development',
-  'dotnet',
-  'entra-id',
-  'git',
-  'issue',
-  'kql',
-  'm365',
-  'microsoft-365',
-  'microsoft-graph',
-  'microsoft-teams',
-  'pki',
-  'powershell',
-  'scripting',
-  'security',
-  'windows',
-]);
+import {getTagsFile} from '@docusaurus/utils-validation';
+import {fileURLToPath} from 'node:url';
+
+// These catalog entries describe community activity or general productivity.
+const nonTechnicalTags = new Set(['community', 'user-group', 'productivity']);
+
+export async function loadTechnicalTagPermalinks() {
+  const tags = await getTagsFile({
+    contentPaths: {contentPath: fileURLToPath(new URL('../blog/', import.meta.url))},
+    tags: 'tags.yml',
+  });
+  return new Set(
+    Object.entries(tags)
+      .filter(([key]) => !nonTechnicalTags.has(key))
+      .map(([, {permalink}]) => '/tags/' + permalink.replace(/^\/+|\/+$/g, '')),
+  );
+}
 
 function editorialDate(value) {
   const day = value instanceof Date && Number.isFinite(value.getTime())
@@ -33,10 +29,10 @@ function editorialDate(value) {
   return iso.slice(0, 10) === day ? iso : undefined;
 }
 
-export function addEditorialMetadata(post) {
+export function addEditorialMetadata(post, technicalTagPermalinks) {
   const {metadata} = post;
   const {frontMatter} = metadata;
-  if (!frontMatter.tags?.some((tag) => technicalTags.has(tag))) return post;
+  if (!metadata.tags.some(({permalink}) => technicalTagPermalinks.has(permalink))) return post;
 
   const updatedAt = editorialDate(frontMatter.last_update?.date);
   const reviewedAt = editorialDate(frontMatter.last_reviewed);

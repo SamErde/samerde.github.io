@@ -1,5 +1,6 @@
 import React from 'react';
 import clsx from 'clsx';
+import Translate, {translate} from '@docusaurus/Translate';
 import {useBlogPost} from '@docusaurus/plugin-content-blog/client';
 import Original from '@theme-original/BlogPostItem/Header/Info';
 import './styles.css';
@@ -29,12 +30,12 @@ export default function BlogPostItemHeaderInfo({className}) {
       <div className="article-editorial-dates">
         {date && (
           <div className="article-editorial-published">
-            <span>Published{' '}</span>
+            <span><Translate id="blog.editorial.published">Published</Translate>{' '}</span>
             <Original className="article-editorial-published-info" />
           </div>
         )}
-        <EditorialDate label="Last updated" date={updatedAt} />
-        <EditorialDate label="Last reviewed" date={reviewedAt} />
+        <EditorialDate label={translate({id: 'blog.editorial.updated', message: 'Last updated'})} date={updatedAt} />
+        <EditorialDate label={translate({id: 'blog.editorial.reviewed', message: 'Last reviewed'})} date={reviewedAt} />
       </div>
       {updateSummary && <p className="article-editorial-summary">{updateSummary}</p>}
     </div>

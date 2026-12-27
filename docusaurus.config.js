@@ -81,8 +81,9 @@ const config = {
           // Editorial dates are explicit. Docusaurus otherwise falls back to Git.
           showLastUpdateTime: false,
           async processBlogPosts({blogPosts}) {
-            const {addEditorialMetadata} = await import('./src/blogEditorialMetadata.mjs');
-            const posts = blogPosts.map(addEditorialMetadata);
+            const {addEditorialMetadata, loadTechnicalTagPermalinks} = await import('./src/blogEditorialMetadata.mjs');
+            const technicalTagPermalinks = await loadTechnicalTagPermalinks();
+            const posts = blogPosts.map((post) => addEditorialMetadata(post, technicalTagPermalinks));
             if (process.env.NODE_ENV === 'production') {
               const {generateSocialCards} = await import('./scripts/generate-og-images.mjs');
               await generateSocialCards(posts);
