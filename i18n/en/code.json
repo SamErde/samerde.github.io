@@ -1,0 +1,14 @@
+{
+  "theme.tags.tagsPageTitle": {
+    "message": "Topics"
+  },
+  "theme.tags.tagsListLabel": {
+    "message": "Topics:"
+  },
+  "theme.tags.tagsPageLink": {
+    "message": "View all topics"
+  },
+  "theme.blog.tagTitle": {
+    "message": "{nPosts} on the topic “{tagName}”"
+  }
+}

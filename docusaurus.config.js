@@ -2,6 +2,7 @@
 
 const lightCodeTheme = require('prism-react-renderer').themes.github;
 const darkCodeTheme = require('prism-react-renderer').themes.dracula;
+const {projectMenu, projectFooterGroup} = require('./src/projectCatalog.mjs');
 
 const siteUrl = 'https://day3bits.com';
 const joinPathPost = '/2024-12-09-Revisiting-Join-Path-in-PowerShell/';
@@ -66,6 +67,7 @@ const config = {
     },
   },
   plugins: [
+    require.resolve('./src/plugins/blogTopicGroups.mjs'),
     'docusaurus-plugin-image-zoom',
     ['@docusaurus/plugin-client-redirects', {redirects: blogRedirects}],
   ],
@@ -120,32 +122,10 @@ const config = {
       navbar: {
         title: 'Day 3 Bits',
         items: [
+          { to: '/archive/', label: 'Articles', position: 'left' },
+          { to: '/tags/', label: 'Topics', position: 'left' },
+          projectMenu,
           { to: '/about/', label: 'About Me', position: 'left' },
-          {
-            href: 'https://linktr.ee/SamErde',
-            label: 'Linktree',
-            position: 'left',
-          },
-          {
-            type: 'dropdown',
-            label: 'PowerShell Modules',
-            position: 'left',
-            items: [
-              {
-                label: 'PSPreworkout',
-                href: 'https://day3bits.com/PSPreworkout',
-              },
-              {
-                label: 'TheCleaners',
-                href: 'https://day3bits.com/TheCleaners',
-              },
-              {
-                label: 'DLL Pickle',
-                href: 'https://day3bits.com/DLLPickle',
-              },
-            ],
-          },
-          { to: '/tags/', label: 'Tags', position: 'left' },
           {
             href: 'https://github.com/SamErde',
             label: 'GitHub',
@@ -165,14 +145,7 @@ const config = {
               { label: 'RSS', href: 'https://day3bits.com/feed.xml' },
             ],
           },
-          {
-            title: 'PowerShell Modules',
-            items: [
-              { label: 'PSPreworkout', href: 'https://day3bits.com/PSPreworkout' },
-              { label: 'TheCleaners', href: 'https://day3bits.com/TheCleaners' },
-              { label: 'DLL Pickle', href: 'https://day3bits.com/DLLPickle' },
-            ],
-          },
+          projectFooterGroup,
         ],
         copyright: `Copyright © ${new Date().getFullYear()} Sam Erde.`,
       },
