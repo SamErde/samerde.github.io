@@ -159,6 +159,10 @@
   line-height: 1.75;
 }
 
+.about-profile-page main p a {
+  text-decoration: underline;
+}
+
 @media (width <= 650px) {
   .masthead,
   .journal {
