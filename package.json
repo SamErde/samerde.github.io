@@ -16,12 +16,12 @@
     "@docusaurus/plugin-client-redirects": "3.10.2",
     "@docusaurus/preset-classic": "^3.10.2",
     "@docusaurus/theme-mermaid": "^3.10.2",
-    "@mermaid-js/layout-elk": "^1.0.2",
+    "@mermaid-js/layout-elk": "^13.0.0",
     "docusaurus-plugin-image-zoom": "^3.0.1"
   },
   "devDependencies": {
     "@resvg/resvg-js": "^2.6.2",
-    "audit-ci": "7.1.0",
+    "audit-ci": "8.0.1",
     "satori": "0.67.1"
   },
   "overrides": {
