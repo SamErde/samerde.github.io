@@ -26,6 +26,7 @@ const historicalArticles = new Map(Object.entries(baseline.articles).map(([route
 const projectPaths = ['/DLLPickle/', '/TheCleaners/', '/PSPreworkout/'];
 const imageExtensions = new Set(['.avif', '.gif', '.jpeg', '.jpg', '.png', '.svg', '.webp']);
 const rssFormat = {
+  path: '/rss.xml',
   root: 'rss',
   entries: 'rss > channel > item',
   link: 'link',
@@ -36,6 +37,7 @@ const rssFormat = {
   datePrecisionMs: 1000,
 };
 const atomFormat = {
+  path: '/atom.xml',
   root: 'feed',
   namespace: 'http://www.w3.org/2005/Atom',
   entries: 'feed > entry',
@@ -93,13 +95,6 @@ function equal(value, expected, label) {
     `${label}: expected ${JSON.stringify(expected)}, found ${JSON.stringify(value)}`);
 }
 
-function siteUrl(href, from) {
-  assert.ok(href, 'missing URL');
-  const url = new URL(href, site + from);
-  equal(url.origin, site, `origin for ${href}`);
-  return url;
-}
-
 function absoluteHref(href, label) {
   const protocol = 'https://';
   const message = `${label}: expected an absolute HTTPS URL, found ${JSON.stringify(href)}`;
@@ -114,8 +109,11 @@ function absoluteHref(href, label) {
 }
 
 function pagePath(href, from) {
-  const url = siteUrl(href, from);
-  equal([url.search, url.hash], ['', ''], `query and fragment for page URL ${href}`);
+  assert.ok(href, `missing URL on ${from}`);
+  const url = URL.parse(href, site + from);
+  assert.ok(url, `invalid URL ${href} on ${from}`);
+  equal(url.origin, site, `origin for URL ${href} on ${from}`);
+  equal([url.search, url.hash], ['', ''], `query and fragment for page URL ${href} on ${from}`);
   return url.pathname;
 }
 
@@ -202,7 +200,10 @@ function checkArticle(path, article) {
   if (article.description !== undefined) {
     equal(normalizeText(description), normalizeText(article.description), 'article description');
   }
-  const image = siteUrl(attribute($, 'head meta[property="og:image"]', 'content'), path);
+  const imageSource = attribute($, 'head meta[property="og:image"]', 'content');
+  assert.ok(imageSource, 'missing social image URL');
+  const image = new URL(imageSource, site + path);
+  equal(image.origin, site, 'social image origin');
   assert.ok(imageExtensions.has(extname(image.pathname).toLowerCase()), `invalid social image URL ${image.href}`);
   const imageData = readOutput(image.pathname);
   try {
@@ -285,7 +286,7 @@ function checkPublicationList(paths, dates, label) {
 function checkArchive(dates) {
   const $ = readPage('/archive/');
   const years = [...new Set([...dates.values()].map((date) => day(date).slice(0, 4)))].sort().reverse();
-  const links = $('main nav a').toArray().map((a) => siteUrl(a.attribs.href, '/archive/').href);
+  const links = $('main nav a').toArray().map((a) => new URL(a.attribs.href, site + '/archive/').href);
   equal(links, years.map((year) => `${site}/archive/#${year}`), 'year jump targets');
   const groups = $('main section[aria-labelledby]');
   equal(groups.toArray().map((section) => section.attribs['aria-labelledby']), years, 'archive year groups');
@@ -340,9 +341,9 @@ function checkPagination(dates) {
   checkPublicationList(paths, dates, 'listing entry');
 }
 
-function checkFeed(file, dates, articles) {
-  const atom = file === '/atom.xml';
-  const format = atom ? atomFormat : rssFormat;
+function checkFeed(format, dates, articles) {
+  const file = format.path;
+  const atom = format === atomFormat;
   const $ = readXml(file, format.root, format.namespace);
   if (!atom) {
     equal($('rss').attr('version'), '2.0', 'RSS version');
@@ -438,8 +439,8 @@ async function main() {
     check('/archive/', () => checkArchive(dates));
     check('article pagination', () => checkPagination(dates));
     check('/sitemap.xml', () => checkSitemap(dates));
-    const rss = check('/rss.xml', () => checkFeed('/rss.xml', dates, articles));
-    const atom = check('/atom.xml', () => checkFeed('/atom.xml', dates, articles));
+    const rss = check(rssFormat.path, () => checkFeed(rssFormat, dates, articles));
+    const atom = check(atomFormat.path, () => checkFeed(atomFormat, dates, articles));
     if (rss && atom) {
       for (const [path, item] of rss) {
         check(path, () => assert.ok(isDeepStrictEqual(item, atom.get(path)), 'RSS and Atom summary or body differ'));
