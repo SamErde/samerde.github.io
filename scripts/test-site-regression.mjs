@@ -20,7 +20,9 @@ import baseline from './published-site-baseline.json' with {type: 'json'};
 import {findLocalFile, readLocalFile} from './site-regression-files.mjs';
 
 const site = 'https://day3bits.com';
-const historicalDates = new Map(Object.entries(baseline.articles));
+const historicalArticles = new Map(Object.entries(baseline.articles).map(([route, date]) =>
+  [new URL(route, site).pathname, {date, feedId: site + route}],
+));
 const projectPaths = ['/DLLPickle/', '/TheCleaners/', '/PSPreworkout/'];
 const imageExtensions = new Set(['.avif', '.gif', '.jpeg', '.jpg', '.png', '.svg', '.webp']);
 const postsPerPage = 10;
@@ -75,6 +77,16 @@ function siteUrl(href, from) {
   const url = new URL(href, site + from);
   equal(url.origin, site, `origin for ${href}`);
   return url;
+}
+
+function absoluteHref(href, label) {
+  const message = `${label}: expected an absolute HTTPS URL, found ${JSON.stringify(href)}`;
+  assert.ok(typeof href === 'string' && /^https:\/\/[^/?#\\\s]/i.test(href), message);
+  try {
+    return new URL(href).href;
+  } catch {
+    throw new Error(message);
+  }
 }
 
 function pagePath(href, from) {
@@ -135,7 +147,8 @@ async function readArticles() {
     // The committed historical expectations are independent of those rules.
     const inferred = parseBlogFileName(file);
     const slug = normalizeUrl(['/', frontMatter.slug ?? inferred.slug]);
-    const path = pagePath(`${slug.replace(/\/+$/, '')}/`, '/');
+    const permalink = `${slug.replace(/\/+$/, '')}/`;
+    const path = pagePath(permalink, '/');
     const date = typeof frontMatter.date === 'string' ? `${frontMatter.date}Z` : frontMatter.date;
     const article = {
       title: frontMatter.title ?? contentTitle ?? inferred.text,
@@ -145,6 +158,7 @@ async function readArticles() {
       // The current generator normalizes public routes, but structured data
       // still uses the source permalink, which can omit the trailing slash.
       schemaUrl: site + slug,
+      feedId: historicalArticles.get(path)?.feedId ?? site + permalink,
     };
     assert.ok(!articles.has(path), `${file}: duplicate article route ${path}`);
     articles.set(path, article);
@@ -154,7 +168,8 @@ async function readArticles() {
 
 function checkArticle(path, article) {
   const $ = readPage(path);
-  equal(attribute($, 'head link[rel="canonical"]', 'href'), site + path, 'canonical URL');
+  const canonical = attribute($, 'head link[rel="canonical"]', 'href');
+  equal(absoluteHref(canonical, 'canonical URL'), site + path, 'canonical URL');
   equal(normalizeText(one($('h1'), 'article H1').text()), normalizeText(article.title), 'article H1');
   const description = attribute($, 'head meta[name="description"]', 'content')?.trim();
   assert.ok(description, 'missing article description');
@@ -172,8 +187,8 @@ function checkArticle(path, article) {
   }
 
   const date = dateValue(attribute($, 'head meta[property="article:published_time"]', 'content'), 'article publication date');
-  if (historicalDates.has(path)) {
-    equal(day(date), historicalDates.get(path), 'original publication date');
+  if (historicalArticles.has(path)) {
+    equal(day(date), historicalArticles.get(path).date, 'original publication date');
   }
   if (article.date !== undefined) {
     equal(date, dateValue(article.date, 'source publication date'), 'article publication timestamp');
@@ -187,7 +202,7 @@ function checkArticle(path, article) {
   );
   equal(postings.length, 1, 'BlogPosting record count');
   const [posting] = postings;
-  equal(posting.url, article.schemaUrl, 'BlogPosting URL');
+  equal(absoluteHref(posting.url, 'BlogPosting URL'), new URL(article.schemaUrl).href, 'BlogPosting URL');
   equal(posting['@id'], article.schemaUrl, 'BlogPosting ID');
   equal(normalizeText(posting.headline ?? ''), normalizeText(article.title), 'BlogPosting headline');
   equal(normalizeText(posting.description ?? ''), normalizeText(description), 'BlogPosting description');
@@ -223,7 +238,8 @@ function checkRedirect(from, to, buildEntries) {
     assert.ok(refresh, 'expected an immediate meta refresh');
     equal(pagePath(refresh[1], from), to, 'meta refresh target');
   }
-  equal(attribute(readPage(to), 'head link[rel="canonical"]', 'href'), site + to, 'destination canonical URL');
+  const destination = attribute(readPage(to), 'head link[rel="canonical"]', 'href');
+  equal(absoluteHref(destination, 'destination canonical URL'), new URL(to, site).href, 'destination canonical URL');
 }
 
 function checkCoverage(actual, expected, label) {
@@ -324,11 +340,15 @@ function checkFeed(file, dates, articles) {
     const row = entries.eq(index);
     const link = atom ? one(row.children('link:not([rel]), link[rel="alternate"]'), 'Atom entry link').attr('href')
       : one(row.children('link'), 'RSS entry link').text();
-    const path = pagePath(link, file);
-    equal(link, site + path, `feed link for ${path}`);
-    equal(one(row.children(atom ? 'id' : 'guid'), `feed ID for ${path}`).text(), site + path, `feed ID for ${path}`);
+    const href = absoluteHref(link, 'feed link');
+    const path = pagePath(href, file);
+    equal(href, site + path, `feed link for ${path}`);
     assert.ok(dates.has(path), `unexpected feed entry ${path}`);
-    equal(one(row.children('title'), `feed title for ${path}`).text(), articles.get(path).title, `feed title for ${path}`);
+    const article = articles.get(path);
+    const id = one(row.children(atom ? 'id' : 'guid'), `feed ID for ${path}`).text();
+    // Atom identifiers are compared character for character by feed readers.
+    equal(id, article.feedId, `feed ID for ${path}`);
+    equal(one(row.children('title'), `feed title for ${path}`).text(), article.title, `feed title for ${path}`);
     // Docusaurus puts publication time in Atom updated when it has no separate published value.
     const dateTag = atom ? (row.children('published').length ? 'published' : 'updated') : 'pubDate';
     const published = dateValue(one(row.children(dateTag), `feed date for ${path}`).text(), `feed date for ${path}`);
@@ -336,8 +356,8 @@ function checkFeed(file, dates, articles) {
     // RSS pubDate has whole-second resolution, while Atom retains milliseconds.
     equal(published, atom ? articleDate : Math.floor(articleDate / 1000) * 1000, `feed publication date for ${path}`);
     const summary = one(row.children(atom ? 'summary' : 'description'), `feed summary for ${path}`).text();
-    if (articles.get(path).description !== undefined) {
-      equal(normalizeText(summary), normalizeText(articles.get(path).description), `feed summary for ${path}`);
+    if (article.description !== undefined) {
+      equal(normalizeText(summary), normalizeText(article.description), `feed summary for ${path}`);
     }
     const content = one(row.children(atom ? 'content' : 'content\\:encoded'), `feed body for ${path}`);
     if (atom) equal(content.attr('type'), 'html', `Atom content type for ${path}`);
@@ -353,7 +373,7 @@ function checkFeed(file, dates, articles) {
 
 function checkSitemap(dates) {
   const $ = readXml('/sitemap.xml', 'urlset', 'http://www.sitemaps.org/schemas/sitemap/0.9');
-  const locations = $('urlset > url > loc').toArray().map((loc) => $.text([loc]));
+  const locations = $('urlset > url > loc').toArray().map((loc) => absoluteHref($.text([loc]), 'sitemap location'));
   for (const path of dates.keys()) {
     equal(locations.filter((location) => location === site + path).length, 1, `sitemap entry count for ${path}`);
   }
@@ -383,7 +403,7 @@ async function main() {
   const buildEntries = readdirSync(buildDir);
   const articles = await readArticles();
   const dates = new Map();
-  for (const path of historicalDates.keys()) {
+  for (const path of historicalArticles.keys()) {
     check(path, () => {
       const article = articles.get(path);
       assert.ok(article && !article.unlisted, 'previously published article is missing from listed source posts');
