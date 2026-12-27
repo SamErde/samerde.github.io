@@ -17,6 +17,8 @@ The Microsoft Graph SDK v2.23.0 was released today, and with it, the updated Mic
 
 <!-- truncate -->
 
+Before uninstalling anything, [preview the Az and Graph module versions selected for removal](#preview-and-remove-the-modules).
+
 :::note
 > `Update-AllTheThings` was built to update all installed PowerShell modules and scripts, PowerShell help, WinGet packages, and Chocolatey packages in one shot. (It also has the beginnings of very basic support for Linux and macOS packages.) Please try it out and share your feedback to help it improve!
 >
@@ -108,6 +110,9 @@ $approvedModules = $toRemove
 $toRemove = @()
 foreach ($module in $approvedModules) {
     Uninstall-Module -InputObject $module -ErrorAction Stop
+    if (Test-Path -LiteralPath $module.InstalledLocation -ErrorAction Stop) {
+        throw "The installation folder for $($module.Name) $($module.Version) still exists."
+    }
 }
 ```
 
