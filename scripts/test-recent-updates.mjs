@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import {load} from 'cheerio';
+import {checkRecentlyUpdated} from './site-regression-recent-updates.mjs';
 import {addEditorialMetadata} from '../src/blogEditorialMetadata.mjs';
 import blogRecentUpdates from '../src/plugins/blogRecentUpdates.mjs';
 import {recentUpdates} from '../src/recentUpdates.mjs';
@@ -85,4 +87,110 @@ test('serializes eligible editorial metadata from all listed posts', (t) => {
     updatedAt: '2026-09-15T00:00:00.000Z',
     updateSummary: 'Corrected the command.',
   }]);
+});
+
+const site = 'https://day3bits.com';
+const firstPath = '/corrected/';
+const secondPath = '/different-article/';
+const sectionLink = `${firstPath}#details`;
+const heading = '<h2 id="details">Details</h2>';
+
+function checkUpdateLinks({
+  titleHref = firstPath,
+  link = sectionLink,
+  body = heading,
+  outsideBody = '',
+  outsideArticle = '',
+  showUpdates = true,
+  otherArticle = {title: 'Different article'},
+} = {}) {
+  const summary = link === null ? 'Details changed.' : `<a href="${link}">Details</a> changed.`;
+  const updates = `<section class="homepage-updates" aria-labelledby="recently-updated">
+    <h2 id="recently-updated">Recently Updated</h2>
+    <ul class="homepage-updates-list"><li>
+      <h3><a href="${titleHref}">Corrected article</a></h3>
+      <p>${summary}</p>
+    </li></ul>
+  </section>`;
+  const homepage = load(`<main>${showUpdates ? updates : ''}</main>`);
+  const articles = new Map([
+    [firstPath, {title: 'Corrected article', updateSummary: 'Details changed.'}],
+    [secondPath, otherArticle],
+  ]);
+  const pages = new Map([
+    [firstPath, load(`<article>${outsideBody}<div id="__blog-post-container" class="markdown">${body}</div></article>${outsideArticle}`)],
+    [secondPath, load(`<article><div id="__blog-post-container" class="markdown">${heading}</div></article>`)],
+  ]);
+  return checkRecentlyUpdated(homepage, site, articles, (path) => pages.get(path));
+}
+
+test('rejects a Recently Updated title that opens at a fragment', () => {
+  assert.throws(() => checkUpdateLinks({titleHref: sectionLink}), {
+    message: 'Corrected article: title link "/corrected/#details" must open /corrected/ at the beginning',
+  });
+});
+
+test('accepts a Recently Updated link to an article body heading', () => {
+  checkUpdateLinks({link: 'corrected/#%64etails'});
+});
+
+test('accepts a Recently Updated summary without a section link', () => {
+  checkUpdateLinks({link: null});
+});
+
+test('accepts a homepage without Recently Updated', () => {
+  checkUpdateLinks({showUpdates: false});
+});
+
+test('rejects a Recently Updated section link whose heading was renamed', () => {
+  assert.throws(() => checkUpdateLinks({body: '<h2 id="renamed">Details</h2>'}), {
+    message: 'Corrected article: section link "/corrected/#details" must match one ID "details" in /corrected/, found 0',
+  });
+});
+
+test('rejects a Recently Updated section link to a different published article', () => {
+  assert.throws(() => checkUpdateLinks({link: secondPath + '#details'}), {
+    message: 'Corrected article: section link "/different-article/#details" must point to the same article at /corrected/',
+  });
+});
+
+test('rejects a repeated section ID even when the duplicate is outside the article', () => {
+  assert.throws(() => checkUpdateLinks({outsideArticle: '<footer id="details">Footer</footer>'}), {
+    message: 'Corrected article: section link "/corrected/#details" must match one ID "details" in /corrected/, found 2',
+  });
+});
+
+test('rejects a unique section heading ID outside the article body', () => {
+  assert.throws(() => checkUpdateLinks({body: '', outsideBody: `<header>${heading}</header>`}), {
+    message: 'Corrected article: section link "/corrected/#details" points to an ID outside the article body at /corrected/',
+  });
+});
+
+test('rejects a unique section ID on a non-heading element', () => {
+  assert.throws(() => checkUpdateLinks({body: '<p id="details">Details</p>'}), {
+    message: 'Corrected article: section link "/corrected/#details" points to a non-heading element in /corrected/',
+  });
+});
+
+test('rejects a Recently Updated title linking to a different published article', () => {
+  assert.throws(() => checkUpdateLinks({titleHref: secondPath}), {
+    message: 'Corrected article: title link "/different-article/" must open /corrected/ at the beginning',
+  });
+});
+
+test('rejects an empty fragment or query delimiter on a Recently Updated title URL', () => {
+  for (const delimiter of ['#', '?']) {
+    const href = firstPath + delimiter;
+    assert.throws(() => checkUpdateLinks({titleHref: href}), {
+      message: `Corrected article: title link "${href}" must open /corrected/ at the beginning`,
+    });
+  }
+});
+
+test('uses the source summary to distinguish articles with the same title', () => {
+  const otherArticle = {title: 'Corrected article', updateSummary: 'Different update.'};
+  checkUpdateLinks({otherArticle});
+  assert.throws(() => checkUpdateLinks({otherArticle, titleHref: secondPath}), {
+    message: 'Corrected article: title link "/different-article/" must open /corrected/ at the beginning',
+  });
 });
