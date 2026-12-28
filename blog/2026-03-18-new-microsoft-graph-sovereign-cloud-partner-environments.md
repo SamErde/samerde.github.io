@@ -2,9 +2,12 @@
 image: '/assets/img/banners/ken-suarez-4IxPVkFGJGI-unsplash.jpg'
 thumbnail_image: '/assets/img/thumbnails/ken-suarez-4IxPVkFGJGI-unsplash.jpg'
 title: 'Microsoft Graph Updates for New Sovereign Cloud Partner Environments'
-description: 'Microsoft is building new national partner cloud environments and has updated the Graph PowerShell module to support them.'
+description: 'Inspect the seven environments built into Microsoft Graph PowerShell 2.36.0 and see the separate sign-in requirements for the new sovereign clouds.'
 slug: '/2026-03-18-new-microsoft-graph-sovereign-cloud-partner-environments/'
 date: '2026-03-18'
+last_update:
+  date: '2026-12-27'
+update_summary: 'Added GovSGCloud to the 2.36.0 inventory, replaced registration examples with local inspection, and clarified the later sign-in requirements.'
 authors: [samerde]
 tags: [powershell, azure, microsoft-graph]
 ---
@@ -15,13 +18,13 @@ tags: [powershell, azure, microsoft-graph]
 
 ## Interesting Updates in Microsoft.Graph 2.36.0
 
-You can often learn interesting things by looking at release notes. While reading the "what's changed" list for the **msgraph-sdk-powershell** project (Microsoft Graph PowerShell module), three things stood out:
+You can often learn interesting things by looking at release notes. While reading the [Microsoft Graph PowerShell 2.36.0 release notes](https://github.com/microsoftgraph/msgraph-sdk-powershell/releases/tag/v2.36.0), three things stood out.
 
 > **Re-establish Separate Auth Paths for WAM Enabled/Disabled by @ramsessanchez in [#3542](https://github.com/microsoftgraph/msgraph-sdk-powershell/pull/3542)**
 > Can we hope for continued improvements with WAM support in PowerShell?
 >
-> **fix: update msal dependencies by @gavinbarron in [#3548](https://github.com/microsoftgraph/msgraph-sdk-powershell/pull/3542)**
-> Of interest to me due to my work on mitigating MSAL version conflicts for [Maester](https://maester.dev) and the [DLL Pickle](https://github.com/samerde/dllpickle) module.
+> **fix: update msal dependencies by @gavinbarron in [#3548](https://github.com/microsoftgraph/msgraph-sdk-powershell/pull/3548)**
+> Of interest to me due to my work on mitigating MSAL version conflicts for [Maester](https://maester.dev) and the [DLLPickle](https://github.com/samerde/dllpickle) module.
 >
 > **Add BleuCloud, DelosCloud, and GovSGCloud sovereign cloud environments, remove deprecated Germany cloud by @Copilot in [#3523](https://github.com/microsoftgraph/msgraph-sdk-powershell/pull/3523)**
 > What are these new names???
@@ -30,64 +33,46 @@ You can often learn interesting things by looking at release notes. While readin
 
 #### Sovereign Cloud Changes
 
-The EU has been keeping Microsoft busy, and in PR #3523, we see their latest developments spinning up, thanks to this GitHub Copilot prompt:
+In 2.36.0, PR #3523 added `BleuCloud` for the French partner cloud, `DelosCloud` for the German partner cloud, and `GovSGCloud`. It also removed the deprecated Germany (Blackforest) environment.
 
-> Microsoft is building two new fully instanced national partner clouds in France an Germany. To support customers and ISV of these clouds to easily connect to these clouds the built-in environments should be updated to include the correct endpoints. In addition the current built-in environment for Germany (Blackforest) is not longer available and should be removed to avoid confusion for customers of the new national partner cloud in Germany which is owned and operated by Delos Cloud.
-
-Subtasks in this plan include cleanup of deprecated Microsoft-managed environments and name clarifications:
-
-- Remove the old Germany (Blackforest) environment from GraphEnvironmentConstants.cs
-- Update GraphSettingsTests.cs to reflect new built-in environment count (6 instead of 5)
-- Update NationalCloudHandlerTests.cs to test DelosCloud instead of removed Germany
-- Add GovSGCloud sovereign cloud environment
-- Update tests to reflect 7 built-in environments
-- Fix PowerShell test to use DelosCloud instead of Germany
-- Update GovSGCloud comment to "Sovereign Government Cloud"
-
-Customers of national cloud partners will be able to add user-defined environments for these new partner clouds using the following commands:
-
-**France**
+In a fresh PowerShell 7 session with `Microsoft.Graph.Authentication` 2.36.0 installed, load that version and use [`Get-MgEnvironment`](https://learn.microsoft.com/en-us/powershell/module/microsoft.graph.authentication/get-mgenvironment) to inspect the built-in entries and their endpoints locally.
 
 ```powershell
-Add-MgEnvironment  -Name BleuCloud
--AzureAdEndpoint <https://login.sovcloud-identity.fr/> `
--GraphEndpoint <https://graph.svc.sovcloud.fr/>
+Import-Module Microsoft.Graph.Authentication -RequiredVersion 2.36.0 -ErrorAction Stop
+Get-Module Microsoft.Graph.Authentication | Select-Object Name, Version
+
+Get-MgEnvironment | Where-Object Type -eq 'Built-in' | Sort-Object Name
 ```
 
-**Germany**
+To see just the three additions, filter the same inventory by name.
 
 ```powershell
-Add-MgEnvironment  -Name DelosCloud
--AzureAdEndpoint <https://login.sovcloud-identity.de/> `
--GraphEndpoint <https://graph.svc.sovcloud.de/>
+Get-MgEnvironment | Where-Object {
+    $_.Type -eq 'Built-in' -and $_.Name -in @('BleuCloud', 'DelosCloud', 'GovSGCloud')
+} | Sort-Object Name
 ```
 
-**GovSGCloud**
+[`Add-MgEnvironment`](https://learn.microsoft.com/en-us/powershell/module/microsoft.graph.authentication/add-mgenvironment) creates user-defined entries in the local settings file. If you previously saved an entry with the same name as a built-in, [the saved entry can take precedence](https://github.com/microsoftgraph/msgraph-sdk-powershell/blob/v2.36.0/src/Authentication/Authentication/Common/GraphSettings.cs#L82-L97).
 
-```powershell
-Add-MgEnvironment  -Name GovSGCloud
--AzureAdEndpoint <https://login.sovcloud-identity.sg/> `
--GraphEndpoint <https://graph.svc.sovcloud.sg/>
-```
+**Correction (December 27, 2026).** The original list omitted `GovSGCloud`, which was already built into 2.36.0. The seven entries below come from the [2.36.0 source](https://github.com/microsoftgraph/msgraph-sdk-powershell/blob/v2.36.0/src/Authentication/Authentication/GraphEnvironmentConstants.cs#L62-L136).
 
-**Output**
+| Name | AzureADEndpoint | GraphEndpoint | Type |
+| --- | --- | --- | --- |
+| `BleuCloud` | `https://login.sovcloud-identity.fr` | `https://graph.svc.sovcloud.fr` | Built-in |
+| `China` | `https://login.chinacloudapi.cn` | `https://microsoftgraph.chinacloudapi.cn` | Built-in |
+| `DelosCloud` | `https://login.sovcloud-identity.de` | `https://graph.svc.sovcloud.de` | Built-in |
+| `Global` | `https://login.microsoftonline.com` | `https://graph.microsoft.com` | Built-in |
+| `GovSGCloud` | `https://login.sovcloud-identity.sg` | `https://graph.svc.sovcloud.sg` | Built-in |
+| `USGov` | `https://login.microsoftonline.us` | `https://graph.microsoft.us` | Built-in |
+| `USGovDoD` | `https://login.microsoftonline.us` | `https://dod-graph.microsoft.us` | Built-in |
 
-```text
-Name        AzureADEndpoint                    GraphEndpoint                           Type
-----            ---------------                    -------------                           ----
-USGovDoD        https://login.microsoftonline.us   https://dod-graph.microsoft.us          Built-in
-USGov           https://login.microsoftonline.us   https://graph.microsoft.us              Built-in
-China           https://login.chinacloudapi.cn     https://microsoftgraph.chinacloudapi.cn Built-in
-Global          https://login.microsoftonline.com  https://graph.microsoft.com             Built-in
-BleuCloud       https://login.sovcloud-identity.fr https://graph.svc.sovcloud.fr           Built-in
-DelosCloud      https://login.sovcloud-identity.de https://graph.svc.sovcloud.de           Built-in
-```
+**Sign-in update (December 27, 2026).** `Get-MgEnvironment` shows the endpoints known to the SDK. [Microsoft’s sign-in instructions](https://learn.microsoft.com/en-us/powershell/microsoftgraph/authentication-commands?view=graph-powershell-1.0#connect-to-a-sovereign-cloud-with-a-custom-application) require `Microsoft.Graph.Authentication` 2.36.1 or later and a custom app registration in the target cloud to connect to `BleuCloud`, `DelosCloud`, or `GovSGCloud`. Customer eligibility and service availability require separate confirmation for each cloud.
 
 ---
 
 ## Questions
 
-What I don't see in the PR is any work on the `Singapore` environment that Copilot references (is this a hallucination or discovered fact?) or an explanation of what `GovSGCloud` is reserved for. Let me know if you have any insights into these developments or if you are waiting to migrate workloads to them!
+What is `GovSGCloud` intended for, and how does Singapore fit in? [This commit](https://github.com/microsoftgraph/msgraph-sdk-powershell/commit/0f937c242345f8f2838c324246ccae87ddc00ddc) changed both source comments from references to Singapore to “Sovereign Government Cloud.” If you've seen Microsoft documentation about who the environment is intended for, I’d love to see it.
 
 Keep learning and discovering! Have a great day, friends!
 
