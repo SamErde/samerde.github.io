@@ -37,14 +37,14 @@ You can often learn interesting things by looking at release notes. While readin
 
 In 2.36.0, PR #3523 added `BleuCloud` for the French partner cloud, `DelosCloud` for the German partner cloud, and `GovSGCloud`. It also removed the deprecated Germany (Blackforest) environment.
 
-In a fresh PowerShell 7 session with `Microsoft.Graph.Authentication` 2.36.0 installed, load that version and check the module that PowerShell imported.
+To discover all three additions, use `Microsoft.Graph.Authentication` 2.36.0 or later. In a fresh PowerShell 7 session, import the module and check the loaded version.
 
 ```powershell
-Import-Module Microsoft.Graph.Authentication -RequiredVersion 2.36.0 -ErrorAction Stop
+Import-Module Microsoft.Graph.Authentication -MinimumVersion 2.36.0 -ErrorAction Stop
 Get-Module Microsoft.Graph.Authentication | Select-Object Name, Version
 ```
 
-When the version check shows 2.36.0, use [`Get-MgEnvironment`](https://learn.microsoft.com/en-us/powershell/module/microsoft.graph.authentication/get-mgenvironment) to inspect the built-in entries and their endpoints locally.
+When the version check shows 2.36.0 or later, use [`Get-MgEnvironment`](https://learn.microsoft.com/en-us/powershell/module/microsoft.graph.authentication/get-mgenvironment) to inspect the built-in entries and their endpoints locally.
 
 ```powershell
 Get-MgEnvironment | Where-Object Type -eq 'Built-in' | Sort-Object Name
@@ -60,7 +60,7 @@ Get-MgEnvironment | Where-Object {
 
 [`Add-MgEnvironment`](https://learn.microsoft.com/en-us/powershell/module/microsoft.graph.authentication/add-mgenvironment) creates user-defined entries in the local settings file. A fresh PowerShell session still reads your profile’s saved Graph settings. A same-name user-defined entry [can hide a built-in](https://github.com/microsoftgraph/msgraph-sdk-powershell/blob/v2.36.0/src/Authentication/Authentication/Common/GraphSettings.cs#L82-L97) from the filtered results. Use a clean user profile to see the built-in inventory. On first inspection, the SDK [can create an empty local settings file](https://github.com/microsoftgraph/msgraph-sdk-powershell/blob/v2.36.0/src/Authentication/Authentication/Common/DiskDataStore.cs#L214-L217).
 
-**Correction (December 27, 2026).** The original list omitted `GovSGCloud`, and the examples showed how to add three environments that were already built into 2.36.0. The seven entries below come from the [2.36.0 source](https://github.com/microsoftgraph/msgraph-sdk-powershell/blob/v2.36.0/src/Authentication/Authentication/GraphEnvironmentConstants.cs#L62-L136).
+**Correction (December 27, 2026).** The original list omitted `GovSGCloud`, and the examples showed how to add three environments that were already built into 2.36.0. The seven entries below come from the [2.36.0 source](https://github.com/microsoftgraph/msgraph-sdk-powershell/blob/v2.36.0/src/Authentication/Authentication/GraphEnvironmentConstants.cs#L62-L136). The built-in inventory can vary by module version.
 
 | Name | AzureADEndpoint | GraphEndpoint | Type |
 | --- | --- | --- | --- |
