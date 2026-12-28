@@ -97,6 +97,7 @@ const heading = '<h2 id="details">Details</h2>';
 
 function checkUpdateLinks({
   titleHref = firstPath,
+  titleMarkup = `<a href="${titleHref}">Corrected article</a>`,
   link = sectionLink,
   body = heading,
   outsideBody = '',
@@ -108,13 +109,14 @@ function checkUpdateLinks({
   const updates = `<section class="homepage-updates" aria-labelledby="recently-updated">
     <h2 id="recently-updated">Recently Updated</h2>
     <ul class="homepage-updates-list"><li>
-      <h3><a href="${titleHref}">Corrected article</a></h3>
+      <time datetime="2026-12-15">Dec 15, 2026</time>
+      <h3>${titleMarkup}</h3>
       <p>${summary}</p>
     </li></ul>
   </section>`;
   const homepage = load(`<main>${showUpdates ? updates : ''}</main>`);
   const articles = new Map([
-    [firstPath, {title: 'Corrected article', updateSummary: 'Details changed.'}],
+    [firstPath, {title: 'Corrected article', updateDate: '2026-12-15', updateSummary: 'Details changed.'}],
     [secondPath, otherArticle],
   ]);
   const pages = new Map([
@@ -189,6 +191,22 @@ test('rejects an empty fragment or query delimiter on a Recently Updated title U
 
 test('uses the source summary to distinguish articles with the same title', () => {
   const otherArticle = {title: 'Corrected article', updateSummary: 'Different update.'};
+  checkUpdateLinks({otherArticle});
+  assert.throws(() => checkUpdateLinks({otherArticle, titleHref: secondPath}), {
+    message: 'Corrected article: title link "/different-article/" must open /corrected/ at the beginning',
+  });
+});
+
+test('rejects a Recently Updated heading whose title text is outside the link', () => {
+  assert.throws(() => checkUpdateLinks({
+    titleMarkup: '<span>Corrected article</span><a href="/corrected/" aria-label="Open article"></a>',
+  }), {
+    message: 'Corrected article: title link "/corrected/" must contain the article title',
+  });
+});
+
+test('uses the revision date to distinguish articles with the same title and summary', () => {
+  const otherArticle = {title: 'Corrected article', updateDate: '2026-12-16', updateSummary: 'Details changed.'};
   checkUpdateLinks({otherArticle});
   assert.throws(() => checkUpdateLinks({otherArticle, titleHref: secondPath}), {
     message: 'Corrected article: title link "/different-article/" must open /corrected/ at the beginning',

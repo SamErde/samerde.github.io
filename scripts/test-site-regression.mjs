@@ -185,11 +185,13 @@ async function readArticles() {
     const permalink = `${slug.replace(/\/+$/, '')}/`;
     const path = pagePath(permalink, '/');
     const date = typeof frontMatter.date === 'string' ? `${frontMatter.date}Z` : frontMatter.date;
+    const updateDate = frontMatter.last_update?.date;
     const article = {
       title: frontMatter.title ?? contentTitle ?? inferred.text,
       description: frontMatter.description,
       date: date ?? inferred.date,
       unlisted: frontMatter.unlisted,
+      updateDate: updateDate instanceof Date ? updateDate.toJSON()?.slice(0, 10) : updateDate,
       updateSummary: typeof frontMatter.update_summary === 'string' ? frontMatter.update_summary : undefined,
       // The current generator normalizes public routes, but structured data
       // still uses the source permalink, which can omit the trailing slash.

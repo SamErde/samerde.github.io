@@ -49,11 +49,20 @@ export function checkRecentlyUpdated($, site, articles, readPage) {
     assert.ok(title && titleLink.length === 1, `expected one Recently Updated title link in entry "${normalizeText(row.text())}"`);
 
     const href = titleLink.attr('href');
+    assert.ok(normalizeText(titleLink.text()) === title,
+      `${title}: title link ${JSON.stringify(href)} must contain the article title`);
     const matching = [...articles].filter(([, article]) => !article.unlisted && normalizeText(article.title) === title);
-    const summary = normalizeText(row.children('p').text());
-    const candidates = matching.length > 1
-      ? matching.filter(([, article]) => article.updateSummary !== undefined && normalizeText(article.updateSummary) === summary)
-      : matching;
+    // The visible update details distinguish posts that have the same title.
+    let candidates = matching;
+    if (candidates.length > 1) {
+      const summary = normalizeText(row.children('p').text());
+      candidates = candidates.filter(([, article]) =>
+        article.updateSummary !== undefined && normalizeText(article.updateSummary) === summary);
+    }
+    if (candidates.length > 1) {
+      const date = row.children('time').attr('datetime');
+      candidates = candidates.filter(([, article]) => article.updateDate === date);
+    }
     assert.ok(candidates.length === 1,
       `${title}: title link ${JSON.stringify(href)} could not identify one listed article from ${matching.map(([path]) => path).join(', ') || 'the published titles'}`);
     const [[path]] = candidates;
