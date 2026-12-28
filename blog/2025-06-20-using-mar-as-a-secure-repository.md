@@ -51,9 +51,9 @@ Use PSResourceGet 1.1.0 or later for MAR. If you have multiple versions installe
 Get-PSResourceRepository | Format-List Name, Uri, ApiVersion, Trusted, Priority, IsAllowedByPolicy
 ```
 
-Look for `https://mcr.microsoft.com/` with API version `ContainerRegistry` and check that it's allowed by policy. If it's already registered under a name without wildcard characters, skip registration and use that name in place of `MAR` in the examples below. That includes the built-in name `MicrosoftArtifactRegistry`. Quote the name if it contains spaces. If the inventory command reports an error, resolve it before attempting registration.
+Look for `https://mcr.microsoft.com/` with API version `ContainerRegistry` and check that it's allowed by policy. If it's already registered under a name without wildcards or backticks, skip registration and use that name in place of `MAR` in the examples below. For example, use `-Repository 'MicrosoftArtifactRegistry'` for the built-in entry. Use single quotes around a substituted name and double any apostrophe within it. If the inventory command reports an error, resolve it before attempting registration.
 
-If MAR is missing or listed only under a name with wildcard characters, you can register it manually where policy allows. This works with PSResourceGet 1.1.0 or later, including the 1.2.0 bundled with PowerShell 7.6.0, and leaves the new entry untrusted. If the name `MAR` is already taken, leave the existing entry in place and substitute an unused name without wildcard characters.
+If MAR is missing or has only a name that would be interpreted as a wildcard pattern, you can register it manually where policy allows. This works with PSResourceGet 1.1.0 or later, including the 1.2.0 bundled with PowerShell 7.6.0, and leaves the new entry untrusted. If the name `MAR` is taken, leave the existing entry in place and choose a simple unused name, such as `OfficialMAR`.
 
 ```powershell
 Register-PSResourceRepository -Name MAR -Uri 'https://mcr.microsoft.com' -ApiVersion ContainerRegistry
