@@ -21,6 +21,8 @@ The PowerShell Gallery has long been the "official" public source for PowerShell
 ## What is the Microsoft Artifact Registry (MAR)?
 
 > MAR is a public registry for housing Microsoft's official artifacts, such as container images. MAR enhances security by ensuring only Microsoft can publish official packages, eliminating risks like name squatting. It also improves software supply chain integrity by offering greater transparency and control over artifact provenance.
+>
+> — [Microsoft Learn](https://learn.microsoft.com/en-us/powershell/gallery/powershellget/supported-repositories?view=powershellget-3.x#microsoft-artifact-registry-mar)
 
 Far from being just a PowerShell module repository, MAR is a container registry that provides application frameworks, CI/CD runners, container images, SDKs, and more. When I wrote this in June 2025, the only PowerShell modules I could find in MAR were Az and its many submodules.
 
@@ -89,13 +91,13 @@ Find-PSResource -Name 'Az*' -Type Module -Repository MAR
 
 ## Limitations
 
-In [PSResourceGet 1.3.1](https://github.com/PowerShell/PSResourceGet/blob/v1.3.1/src/code/ContainerRegistryServerAPICalls.cs#L154-L186), MAR still doesn't support searches by tag, command, or DSC resource name. For those queries, use `Find-PSResource` with `-Repository PSGallery` to search the PowerShell Gallery.
+In PSResourceGet 1.3.1, MAR still doesn't support searches by tag, command, or DSC resource name. To search by those criteria in the PowerShell Gallery, use `Find-PSResource` with `-Repository PSGallery` after verifying that entry as described below. [Tagged search implementation](https://github.com/PowerShell/PSResourceGet/blob/v1.3.1/src/code/ContainerRegistryServerAPICalls.cs#L154-L186)
 
 ## Installing from a specific repository
 
 **December 28, 2026 correction.** The examples specify the source for each module, so the repository priority settings can stay as they are.
 
-With PSResourceGet 1.1.0 or later, the first example requests `Az.CognitiveServices` from MAR. Replace `MAR` with your verified registry name if it differs. The second requests `Az.Automation` from the PowerShell Gallery. Run it only if `PSGallery` is registered at `https://www.powershellgallery.com/api/v2`. If a repository is untrusted, review the install prompt before proceeding. [Microsoft Learn on MAR support](https://learn.microsoft.com/en-us/powershell/gallery/powershellget/supported-repositories?view=powershellget-3.x#microsoft-artifact-registry-mar)
+With PSResourceGet 1.1.0 or later, the first example requests `Az.CognitiveServices` from MAR. Replace `MAR` with your verified registry name if it differs. The second requests `Az.Automation` from the PowerShell Gallery. Before using `-Repository PSGallery`, check that the entry is allowed by policy and uses `https://www.powershellgallery.com/api/v2` with API version `V2`. If a repository is untrusted, review the install prompt before proceeding. [Microsoft Learn on MAR support](https://learn.microsoft.com/en-us/powershell/gallery/powershellget/supported-repositories?view=powershellget-3.x#microsoft-artifact-registry-mar)
 
 ```powershell
 Install-PSResource -Name Az.CognitiveServices -Scope CurrentUser -Repository MAR
