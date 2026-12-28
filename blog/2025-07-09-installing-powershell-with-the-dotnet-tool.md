@@ -22,29 +22,34 @@ There are three choices to keep straight. The SDK installer channel determines w
 
 ### Check the SDK and runtimes
 
-Start outside any project folder that might select an SDK through [`global.json`](https://learn.microsoft.com/en-us/dotnet/core/tools/global-json). Check which `dotnet.exe` is available and [what it can see](https://learn.microsoft.com/en-us/dotnet/core/install/how-to-detect-installed-versions).
+Start outside any project folder that might select an SDK through [`global.json`](https://learn.microsoft.com/en-us/dotnet/core/tools/global-json). This check lists the `dotnet.exe` paths and probes the first one. If another path points to the SDK you intend to use, set `$Dotnet` below to that full path and rerun the check.
 
 ```powershell
-$Dotnet = Get-Command dotnet.exe -CommandType Application -ErrorAction SilentlyContinue |
-    Select-Object -First 1 -ExpandProperty Source
+$DotnetPaths = Get-Command dotnet.exe -All -CommandType Application -ErrorAction SilentlyContinue |
+    Select-Object -ExpandProperty Source
+$DotnetPaths
+$Dotnet = $DotnetPaths | Select-Object -First 1
 if ($Dotnet) {
-    $Dotnet
-    & $Dotnet --list-sdks
+    Write-Output "Checking $Dotnet"
+    $Sdks = & $Dotnet --list-sdks
     if ($LASTEXITCODE -ne 0) {
         throw "The SDK list failed with exit code $LASTEXITCODE."
     }
+    $Sdks
     & $Dotnet --list-runtimes
     if ($LASTEXITCODE -ne 0) {
         throw "The runtime list failed with exit code $LASTEXITCODE."
     }
-    & $Dotnet --version
-    if ($LASTEXITCODE -ne 0) {
-        Write-Warning "SDK selection failed with exit code $LASTEXITCODE."
+    if ($Sdks) {
+        & $Dotnet --version
+        if ($LASTEXITCODE -ne 0) {
+            throw "SDK selection failed with exit code $LASTEXITCODE."
+        }
     }
 }
 ```
 
-A runtime-only installation can provide `dotnet.exe` and return an empty SDK list. For the PowerShell 7.6 examples here, look for a .NET 10 SDK and both `Microsoft.NETCore.App` and `Microsoft.WindowsDesktop.App` 10.0.x runtimes of the same architecture. `--version` reports the SDK actually selected. If it reports a usable SDK, check for the existing tool before changing any .NET settings. If there’s no `dotnet.exe` or the SDK list is empty, [install the SDK](#install-the-sdk-for-your-account-if-needed) and return to the tool check. If the SDK list has entries but `--version` fails, check the error and SDK selection before continuing.
+A runtime-only installation can provide `dotnet.exe` and [return an empty SDK list](https://learn.microsoft.com/en-us/dotnet/core/install/how-to-detect-installed-versions). For the PowerShell 7.6 examples here, look for a .NET 10 SDK and both `Microsoft.NETCore.App` and `Microsoft.WindowsDesktop.App` 10.0.x runtimes of the same architecture. `--version` reports the SDK actually selected. If it reports a usable SDK, check for the existing tool before changing any .NET settings. If the first host has no SDKs or has the wrong architecture, check the other paths before downloading anything. Use `& $Dotnet --info` if you need to see the host architecture. If you have no SDK, [install it](#install-the-sdk-for-your-account-if-needed) and return to the tool check. If the SDK list has entries but selection fails, check the error before continuing.
 
 ### Check for an existing tool
 
@@ -136,9 +141,7 @@ Here’s my original July 2025 screenshot looking up the LTS release two ways. I
 
 ### Which copy of PowerShell am I running?
 
-Open a new shell. Run the SDK and tool list checks again to see the installed package version. If you installed the SDK in your profile, set `$Dotnet` to the full path of `dotnet.exe` in that SDK folder for the list check. The default global tool directory is `$HOME\.dotnet\tools`. Check that it’s in your user `PATH` if you want to start the tool by name.
-
-If the new tool needs the runtime in the SDK folder above, set [`$env:DOTNET_ROOT`](https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-install-script#set-environment-variables) to that folder in a dedicated test shell. Keep the change in that shell so other tools can continue using their existing runtime settings. If an [architecture-specific .NET root](https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-environment-variables#dotnet_root-dotnet_rootx86-dotnet_root_x86-dotnet_root_x64) is already set, check it too since it takes precedence for matching executables. You can now compare the executable on `PATH` with the global tool’s launcher.
+Open a new shell. Run the SDK and tool list checks again to see the installed package version. If you chose a specific `dotnet.exe` earlier or installed the SDK in your profile, set `$Dotnet` to that same full path for the list check. Then see what your usual shell resolves before changing its environment.
 
 ```powershell
 Get-Command pwsh -All -ErrorAction SilentlyContinue
@@ -152,7 +155,24 @@ if ($OnPath) {
         Write-Warning "The PowerShell executable on PATH exited with code $LASTEXITCODE."
     }
 }
+```
 
+An MSI, WinGet, or Store installation can take precedence on `PATH`. A [PowerShell alias or function](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_command_precedence) can also take precedence when you type `pwsh`.
+
+The [PowerShell 7.6.11 global tool launcher](https://github.com/PowerShell/PowerShell/blob/92361602910a28ceb04441f0f0c158ffd07bfd81/src/Microsoft.PowerShell.GlobalTool.Shim/GlobalToolShim.cs#L34-L48) starts `dotnet` by name. If your new tool uses a profile-local SDK or a different host than the first one on `PATH`, configure a dedicated shell for that tool. Set `$Dotnet` to the full path you checked above and run this in that shell.
+
+```powershell
+$SdkDir = Split-Path -Parent $Dotnet
+$env:PATH = "$SdkDir;$env:PATH"
+$env:DOTNET_ROOT = $SdkDir
+Get-Command dotnet.exe -CommandType Application | Select-Object -First 1 -ExpandProperty Source
+```
+
+Confirm the reported path is the SDK host you checked. The first entry on `PATH` gives the launcher the `dotnet.exe` it needs. `DOTNET_ROOT` tells the launcher’s own .NET host where to find its runtime. An [architecture-specific .NET root](https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-environment-variables#dotnet_root-dotnet_rootx86-dotnet_root_x86-dotnet_root_x64) takes precedence if it’s already set. Point the matching variable at `$SdkDir` in that shell too, such as `$env:DOTNET_ROOT_X64 = $SdkDir` for an x64 launcher. Closing this shell restores your usual environment.
+
+Now check the global tool directly. Its launcher normally lives in `$HOME\.dotnet\tools`.
+
+```powershell
 $ToolPath = Join-Path $HOME '.dotnet\tools\pwsh.exe'
 if (-not (Test-Path -LiteralPath $ToolPath -PathType Leaf)) {
     throw "The global tool launcher was not found at $ToolPath."
@@ -164,7 +184,7 @@ if ($LASTEXITCODE -ne 0) {
 }
 ```
 
-An MSI, WinGet, or Store installation can take precedence on `PATH`. A [PowerShell alias or function](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_command_precedence) can also take precedence when you type `pwsh`. The full launcher path checks the global tool directly. If it works but `Get-Command pwsh` finds nothing, check your `PATH`.
+If the full path works but `Get-Command pwsh` finds nothing, check whether `$HOME\.dotnet\tools` is on `PATH` in the shell where you want to use the tool.
 
 Here’s the global tool running in Windows Terminal in July 2025. If you don’t see a profile for it on your machine, check [Windows Terminal’s dynamic profile settings](https://learn.microsoft.com/en-us/windows/terminal/dynamic-profiles) or start the launcher directly.
 
