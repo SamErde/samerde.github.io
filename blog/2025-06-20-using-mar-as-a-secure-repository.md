@@ -53,9 +53,9 @@ Use PSResourceGet 1.1.0 or later for MAR. If you have multiple versions installe
 Get-PSResourceRepository | Format-List Name, Uri, ApiVersion, Trusted, Priority, IsAllowedByPolicy
 ```
 
-Look for `https://mcr.microsoft.com/` with API version `ContainerRegistry` and check that it's allowed by policy. If it's already registered under a name without wildcards or backticks, skip registration and use that name in place of `MAR` in the examples below. For example, use `-Repository 'MicrosoftArtifactRegistry'` for the built-in entry. Use single quotes around a substituted name and double any apostrophe within it. If the inventory command reports an error, resolve it before attempting registration.
+Look for `https://mcr.microsoft.com/` with API version `ContainerRegistry` and check that it's allowed by policy. If it's already registered under a name made of letters, digits, spaces, dots, underscores, or hyphens, skip registration and use that name in single quotes in place of `MAR`. For example, use `-Repository 'MicrosoftArtifactRegistry'` for the built-in entry. If the inventory command reports an error, resolve it before attempting registration.
 
-If MAR is missing or has only a name that would be interpreted as a wildcard pattern, you can register it manually where policy allows. This works with PSResourceGet 1.1.0 or later, including the 1.2.0 bundled with PowerShell 7.6.0, and leaves the new entry untrusted. If the name `MAR` is taken, leave the existing entry in place and choose a simple unused name, such as `OfficialMAR`.
+If MAR is missing or its only registration uses a name outside that set of characters, you can register it manually where policy allows. This works with PSResourceGet 1.1.0 or later, including the 1.2.0 bundled with PowerShell 7.6.0, and leaves the new entry untrusted. If the name `MAR` is taken, leave the existing entry in place and choose a simple unused name, such as `OfficialMAR`.
 
 ```powershell
 Register-PSResourceRepository -Name MAR -Uri 'https://mcr.microsoft.com' -ApiVersion ContainerRegistry
@@ -67,7 +67,7 @@ If an existing store is missing MAR, the `-MicrosoftArtifactRegistry` switch int
 Register-PSResourceRepository -MicrosoftArtifactRegistry
 ```
 
-After registration, run `Get-PSResourceRepository` again to confirm the entry and its name. Searching MAR doesn't require changing trust or priority. You can choose whether to trust the repository for installation.
+Before searching or installing, verify each repository name you intend to use. For example, `Get-PSResourceRepository -Name 'MAR'` should return exactly one entry with the MAR URL and API version above, allowed by policy. Substitute the name from your inventory, and if it matches multiple entries, choose an unambiguous alias where policy allows. Searching MAR doesn't require changing trust or priority. You can choose whether to trust the repository for installation.
 
 If you want to prefer MAR when searching across repositories, use `Set-PSResourceRepository` on the entry you verified. A lower number means higher priority, so a repository at 10 is searched before one at 50. The examples below select a repository by name and work without that change.
 
@@ -97,7 +97,7 @@ In PSResourceGet 1.3.1, MAR still doesn't support searches by tag, command, or D
 
 **December 28, 2026 correction.** The examples specify the source for each module, so the repository priority settings can stay as they are.
 
-With PSResourceGet 1.1.0 or later, the first example requests `Az.CognitiveServices` from MAR. Replace `MAR` with your verified registry name if it differs. The second requests `Az.Automation` from the PowerShell Gallery. Before using `-Repository PSGallery`, check that the entry is allowed by policy and uses `https://www.powershellgallery.com/api/v2` with API version `V2`. If a repository is untrusted, review the install prompt before proceeding. [Microsoft Learn on MAR support](https://learn.microsoft.com/en-us/powershell/gallery/powershellget/supported-repositories?view=powershellget-3.x#microsoft-artifact-registry-mar)
+With PSResourceGet 1.1.0 or later, the first example requests `Az.CognitiveServices` from MAR. Replace `MAR` with your verified registry name if it differs. The second requests `Az.Automation` from the PowerShell Gallery. Before using `-Repository PSGallery`, check that `Get-PSResourceRepository -Name 'PSGallery'` returns exactly one entry that's allowed by policy and uses `https://www.powershellgallery.com/api/v2` with API version `V2`. If a repository is untrusted, review the install prompt before proceeding. [Microsoft Learn on MAR support](https://learn.microsoft.com/en-us/powershell/gallery/powershellget/supported-repositories?view=powershellget-3.x#microsoft-artifact-registry-mar)
 
 ```powershell
 Install-PSResource -Name Az.CognitiveServices -Scope CurrentUser -Repository MAR
