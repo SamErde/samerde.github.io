@@ -3,6 +3,9 @@ title: 'Using the Microsoft Artifact Registry (MAR) with PowerShell'
 description: 'A trusted and secure source for PowerShell modules, packages, and other application components.'
 slug: '/2025-06-20-using-mar-as-a-secure-repository/'
 date: '2025-06-20'
+last_update:
+  date: '2026-12-28'
+update_summary: 'Corrected the MAR support timeline and made each install example select its repository by name.'
 authors: [samerde]
 tags: [powershell, scripting]
 ---
@@ -10,6 +13,8 @@ tags: [powershell, scripting]
 <!-- markdownlint-disable no-inline-html -->
 
 <!-- truncate -->
+
+**December 28, 2026 correction.** [Check your repository inventory](#getting-started-with-the-microsoft-artifact-registry) before registering MAR. [Default registration depends on the PSResourceGet version](#which-versions-support-mar).
 
 The PowerShell Gallery has long been the "official" public source for PowerShell modules. It is convenient, but some organizations require more strictly vetted and approved software repositories for their environments. This can be achieved by [maintaining a private repository](https://learn.microsoft.com/powershell/gallery/how-to/working-with-local-psrepositories?view=powershellget-3.x&WT.mc_id=MVP_449935) in Azure DevOps, a NuGet-based web server, or even a file share with approved modules hosted in it. With thanks likely given to the [Secure Future Initiative](https://www.microsoft.com/en-us/trust-center/security/secure-future-initiative?msockid=0fb2870f6432600e325592a465d6612b&WT.mc_id=MVP_449935), those organizations now have an option called the [Microsoft Artifact Registry (MAR)](https://mcr.microsoft.com/en-us/?WT.mc_id=MVP_449935).
 
@@ -29,7 +34,7 @@ Stable MAR support arrived in **Microsoft.PowerShell.PSResourceGet 1.1.0**, [rel
 
 When I wrote this, [PowerShell 7.6.0-preview.4](https://github.com/PowerShell/PowerShell/releases/tag/v7.6.0-preview.4), released April 8, 2025, bundled [PSResourceGet 1.1.1](https://github.com/PowerShell/PowerShell/blob/v7.6.0-preview.4/src/Modules/PSGalleryModules.csproj#L16). [PowerShell 7.6.0](https://github.com/PowerShell/PowerShell/releases/tag/v7.6.0) shipped March 18, 2026, with [PSResourceGet 1.2.0](https://github.com/PowerShell/PowerShell/blob/v7.6.0/src/Modules/PSGalleryModules.csproj#L16).
 
-Default registration arrived separately in [PSResourceGet 1.3.0-preview1](https://github.com/PowerShell/PSResourceGet/releases/tag/v1.3.0-preview1), released May 20, 2026. Starting with that version, the first PSResourceGet command [initializes a missing repository store](https://learn.microsoft.com/en-us/powershell/gallery/powershellget/supported-repositories?view=powershellget-3.x#the-default-repositories) with `MicrosoftArtifactRegistry` and `PSGallery`. The built-in MAR entry is trusted and has priority 40. If a store already exists, PSResourceGet uses the registrations in that store.
+Default registration arrived separately in PSResourceGet 1.3.0-preview1, released May 20, 2026. Starting with that version, `Get-PSResourceRepository` initializes a missing repository store with `MicrosoftArtifactRegistry` and `PSGallery`. The built-in MAR entry is trusted and has priority 40. If a store already exists, PSResourceGet uses the registrations in that store. [Release notes](https://github.com/PowerShell/PSResourceGet/releases/tag/v1.3.0-preview1) · [Microsoft Learn](https://learn.microsoft.com/en-us/powershell/gallery/powershellget/supported-repositories?view=powershellget-3.x#the-default-repositories)
 
 ## Getting Started with the Microsoft Artifact Registry
 
@@ -43,24 +48,26 @@ Get-Module -Name Microsoft.PowerShell.PSResourceGet
 Use PSResourceGet 1.1.0 or later for MAR. If you have multiple versions installed, `Get-Command Register-PSResourceRepository` shows which module version supplies the command in this session. Then check the repository inventory. This can initialize the defaults described above if the store doesn't exist yet.
 
 ```powershell
-Get-PSResourceRepository | Format-Table Name, Uri, ApiVersion, Trusted, Priority
+Get-PSResourceRepository | Format-List Name, Uri, ApiVersion, Trusted, Priority, IsAllowedByPolicy
 ```
 
-Look for `https://mcr.microsoft.com/` with API version `ContainerRegistry`. If it's already registered, skip registration and use its listed name in place of `MAR` in the examples below. That includes the built-in name `MicrosoftArtifactRegistry`. If the name `MAR` already points to a different URL, leave that entry in place and choose an unused name for any manual registration. If the inventory command reports an error, resolve it before attempting registration.
+Look for `https://mcr.microsoft.com/` with API version `ContainerRegistry` and check that it's allowed by policy. If it's already registered under a name without wildcard characters, skip registration and use that name in place of `MAR` in the examples below. That includes the built-in name `MicrosoftArtifactRegistry`. Quote the name if it contains spaces. If the inventory command reports an error, resolve it before attempting registration.
 
-If the registry is missing on an earlier version, such as the 1.2.0 that ships with PowerShell 7.6.0, you can register it as `MAR` if that name is available.
+If MAR is missing or listed only under a name with wildcard characters, you can register it manually where policy allows. This works with PSResourceGet 1.1.0 or later, including the 1.2.0 bundled with PowerShell 7.6.0, and leaves the new entry untrusted. If the name `MAR` is already taken, leave the existing entry in place and substitute an unused name without wildcard characters.
 
 ```powershell
 Register-PSResourceRepository -Name MAR -Uri 'https://mcr.microsoft.com' -ApiVersion ContainerRegistry
 ```
 
-If you have an existing store without MAR and your version exposes the `-MicrosoftArtifactRegistry` switch (introduced in 1.3.0-preview1), you can add the [built-in registration](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.psresourceget/register-psresourcerepository?view=powershellget-3.x#-microsoftartifactregistry). This option adds it as trusted at priority 40. Check those settings against your policy before running it.
+If an existing store is missing MAR, the `-MicrosoftArtifactRegistry` switch introduced in 1.3.0-preview1 gives you another option. Use it if that name is unused and your policy allows creating the entry as trusted at priority 40. [Built-in registration settings](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.psresourceget/register-psresourcerepository?view=powershellget-3.x#-microsoftartifactregistry)
 
 ```powershell
 Register-PSResourceRepository -MicrosoftArtifactRegistry
 ```
 
-After registration, run `Get-PSResourceRepository` again to confirm the entry and its name. Searching MAR doesn't require changing trust or priority. Trust is a separate choice that controls whether PSResourceGet prompts when you install from the repository. If you want to prefer MAR when searching across repositories, you can set its priority to a lower number than the others. For example, `Set-PSResourceRepository -Name MAR -Priority 10` puts an entry named `MAR` ahead of one at priority 50. The examples below select a repository by name and work without that change.
+After registration, run `Get-PSResourceRepository` again to confirm the entry and its name. Searching MAR doesn't require changing trust or priority. You can choose whether to trust the repository for installation.
+
+If you want to prefer MAR when searching across repositories, use `Set-PSResourceRepository` on the entry you verified. A lower number means higher priority, so a repository at 10 is searched before one at 50. The examples below select a repository by name and work without that change.
 
 ![June 2025 Windows Terminal capture showing MAR registered as trusted at priority 10.](pathname:///assets/img/content/MAR-Repository-Setup.png)
 
@@ -86,7 +93,9 @@ In [PSResourceGet 1.3.1](https://github.com/PowerShell/PSResourceGet/blob/v1.3.1
 
 ## Installing from a specific repository
 
-The first example requests `Az.CognitiveServices` from MAR. Replace `MAR` with your verified registry name if it differs. The second requests `Az.Automation` from the PowerShell Gallery. Run it only if `PSGallery` is registered at `https://www.powershellgallery.com/api/v2`. If a repository is untrusted, review the install prompt before proceeding.
+**December 28, 2026 correction.** The examples specify the source for each module, so the repository priority settings can stay as they are.
+
+With PSResourceGet 1.1.0 or later, the first example requests `Az.CognitiveServices` from MAR. Replace `MAR` with your verified registry name if it differs. The second requests `Az.Automation` from the PowerShell Gallery. Run it only if `PSGallery` is registered at `https://www.powershellgallery.com/api/v2`. If a repository is untrusted, review the install prompt before proceeding. [Microsoft Learn on MAR support](https://learn.microsoft.com/en-us/powershell/gallery/powershellget/supported-repositories?view=powershellget-3.x#microsoft-artifact-registry-mar)
 
 ```powershell
 Install-PSResource -Name Az.CognitiveServices -Scope CurrentUser -Repository MAR
