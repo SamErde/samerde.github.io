@@ -282,15 +282,20 @@ test('allows identical update details for different published articles', () => {
   });
 });
 
-test('rejects identical update details with no revision date', () => {
-  const undatedArticle = {title: 'Corrected article', updateSummary: 'Details changed.'};
-  assert.throws(() => checkUpdateLinks({
-    firstArticle: undatedArticle,
-    otherArticle: undatedArticle,
-    editHomepage: ($) => $('li time').removeAttr('datetime'),
-  }), {
-    message: 'Corrected article: title link "/corrected/" could not identify one listed article from /corrected/, /different-article/',
-  });
+test('rejects identical update details without a valid revision date', () => {
+  for (const updateDate of [undefined, '+123456-12', '2026-11-31']) {
+    const article = {title: 'Corrected article', updateDate, updateSummary: 'Details changed.'};
+    assert.throws(() => checkUpdateLinks({
+      firstArticle: article,
+      otherArticle: article,
+      editHomepage: ($) => {
+        const time = $('li time').removeAttr('datetime');
+        if (updateDate !== undefined) time.attr('datetime', updateDate);
+      },
+    }), {
+      message: 'Corrected article: title link "/corrected/" could not identify one listed article from /corrected/, /different-article/',
+    });
+  }
 });
 
 test('rejects identical update details with a blank summary', () => {

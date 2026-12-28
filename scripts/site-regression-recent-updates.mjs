@@ -78,7 +78,7 @@ export function checkRecentlyUpdated($, site, articles, readPage) {
     }
     if (candidates.length > 1) {
       const date = row.children('time').attr('datetime');
-      const validDate = date && new Date(date).toJSON()?.slice(0, 10) === date;
+      const validDate = /^\d{4}-\d{2}-\d{2}$/.test(date ?? '') && new Date(date).toJSON()?.slice(0, 10) === date;
       candidates = validDate ? candidates.filter(([, article]) => article.updateDate === date) : [];
     }
     const destination = href && URL.parse(href, base);
