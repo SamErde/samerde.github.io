@@ -28,7 +28,7 @@
     "@resvg/resvg-js": "^2.6.2",
     "audit-ci": "8.1.0",
     "cheerio": "1.0.0-rc.12",
-    "image-size": "2.0.4",
+    "image-size": "2.4.0",
     "satori": "0.67.1",
     "sax": "2.0.0"
   },
