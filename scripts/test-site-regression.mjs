@@ -18,6 +18,7 @@ import {imageSize} from 'image-size';
 import sax from 'sax';
 import baseline from './published-site-baseline.json' with {type: 'json'};
 import {findLocalFile, readLocalFile} from './site-regression-files.mjs';
+import {checkRecentlyUpdated} from './site-regression-recent-updates.mjs';
 
 const site = 'https://day3bits.com';
 const historicalArticles = new Map(Object.entries(baseline.articles).map(([route, date]) =>
@@ -184,11 +185,14 @@ async function readArticles() {
     const permalink = `${slug.replace(/\/+$/, '')}/`;
     const path = pagePath(permalink, '/');
     const date = typeof frontMatter.date === 'string' ? `${frontMatter.date}Z` : frontMatter.date;
+    const updateDate = frontMatter.last_update?.date;
     const article = {
       title: frontMatter.title ?? contentTitle ?? inferred.text,
       description: frontMatter.description,
       date: date ?? inferred.date,
       unlisted: frontMatter.unlisted,
+      updateDate: updateDate instanceof Date ? updateDate.toJSON()?.slice(0, 10) : updateDate,
+      updateSummary: typeof frontMatter.update_summary === 'string' ? frontMatter.update_summary : undefined,
       // The current generator normalizes public routes, but structured data
       // still uses the source permalink, which can omit the trailing slash.
       schemaUrl: site + slug,
@@ -488,6 +492,7 @@ async function main() {
       }
     }
   }
+  check('/ Recently Updated', () => checkRecentlyUpdated(readPage('/'), site, articles, readPage));
   check('/feed.xml', () => assert.ok(readOutput('/feed.xml').equals(readOutput('/rss.xml')), 'legacy feed differs from /rss.xml'));
   check('/projects/', () => checkProjects(buildEntries));
   for (const path of ['/', projectLinkArticle]) check(path, () => checkProjectLinks(path));
