@@ -57,6 +57,7 @@ export function checkRecentlyUpdated($, site, articles, readPage) {
 
   const homepage = site + '/';
   const base = URL.parse($('head base[href]').first().attr('href') ?? homepage, homepage) ?? homepage;
+  const linkedArticles = new Set();
   for (const element of rows) {
     const row = $(element);
     const heading = row.children('h3');
@@ -79,12 +80,18 @@ export function checkRecentlyUpdated($, site, articles, readPage) {
       const date = row.children('time').attr('datetime');
       candidates = candidates.filter(([, article]) => article.updateDate === date);
     }
-    assert.ok(candidates.length === 1,
+    const destination = href && URL.parse(href, base);
+    // Identical visible updates can belong to different listed articles.
+    const selected = candidates.length === 1 ? candidates[0] :
+      candidates.find(([path]) => destination?.href === site + path);
+    assert.ok(selected,
       `${title}: title link ${JSON.stringify(href)} could not identify one listed article from ${matching.map(([path]) => path).join(', ') || 'the published titles'}`);
-    const [[path]] = candidates;
+    const [path] = selected;
     const expected = new URL(site + path);
-    assert.ok(href && URL.parse(href, base)?.href === expected.href,
+    assert.ok(destination?.href === expected.href,
       `${title}: title link ${JSON.stringify(href)} must open ${path} at the beginning`);
+    assert.ok(!linkedArticles.has(path), `${title}: title link ${JSON.stringify(href)} repeats the article ${path}`);
+    linkedArticles.add(path);
 
     for (const link of row.find('a').not(titleLink)) {
       const sectionHref = $(link).attr('href');

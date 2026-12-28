@@ -218,7 +218,7 @@ test('rejects a Recently Updated heading whose title text is outside the link', 
   assert.throws(() => checkUpdateLinks({
     editHomepage: ($) => {
       $('h3 a').empty().attr('aria-label', 'Open article');
-      $('h3').prepend('Corrected article');
+      $('h3').prepend($('<span>').text('Corrected article'));
     },
   }), {
     message: 'Corrected article: title link "/corrected/" must contain the article title',
@@ -263,5 +263,20 @@ test('resolves Recently Updated links against the homepage base URL', () => {
   });
   assert.throws(() => checkUpdateLinks({baseHref, titleHref: site + firstPath}), {
     message: 'Corrected article: section link "/corrected/#details" must point to the same article at /corrected/',
+  });
+});
+
+test('allows identical update details for different published articles', () => {
+  const otherArticle = {title: 'Corrected article', updateDate: '2026-12-15', updateSummary: 'Details changed.'};
+  const addUpdate = (path) => ($) => {
+    const list = $('.homepage-updates ul');
+    const row = list.children('li').first().clone();
+    row.find('h3 a').attr('href', path);
+    row.find('p a').attr('href', path + '#details');
+    list.append(row);
+  };
+  checkUpdateLinks({otherArticle, editHomepage: addUpdate(secondPath)});
+  assert.throws(() => checkUpdateLinks({otherArticle, editHomepage: addUpdate(firstPath)}), {
+    message: 'Corrected article: title link "/corrected/" repeats the article /corrected/',
   });
 });
