@@ -73,12 +73,13 @@ export function checkRecentlyUpdated($, site, articles, readPage) {
     let candidates = matching;
     if (candidates.length > 1) {
       const summary = normalizeText(row.children('p').text());
-      candidates = candidates.filter(([, article]) =>
-        article.updateSummary !== undefined && normalizeText(article.updateSummary) === summary);
+      candidates = summary ? candidates.filter(([, article]) =>
+        article.updateSummary !== undefined && normalizeText(article.updateSummary) === summary) : [];
     }
     if (candidates.length > 1) {
       const date = row.children('time').attr('datetime');
-      candidates = candidates.filter(([, article]) => article.updateDate === date);
+      const validDate = date && new Date(date).toJSON()?.slice(0, 10) === date;
+      candidates = validDate ? candidates.filter(([, article]) => article.updateDate === date) : [];
     }
     const destination = href && URL.parse(href, base);
     // Identical visible updates can belong to different listed articles.

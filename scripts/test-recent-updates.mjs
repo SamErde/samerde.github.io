@@ -103,6 +103,7 @@ function checkUpdateLinks({
   link = sectionLink,
   baseHref,
   showUpdates = true,
+  firstArticle = {title: 'Corrected article', updateDate: '2026-12-15', updateSummary: 'Details changed.'},
   otherArticle = {title: 'Different article'},
   editHomepage = () => {},
   editArticle = () => {},
@@ -129,7 +130,7 @@ function checkUpdateLinks({
   const article = load(articleHtml);
   editArticle(article);
   const articles = new Map([
-    [firstPath, {title: 'Corrected article', updateDate: '2026-12-15', updateSummary: 'Details changed.'}],
+    [firstPath, firstArticle],
     [secondPath, otherArticle],
   ]);
   const pages = new Map([
@@ -278,5 +279,27 @@ test('allows identical update details for different published articles', () => {
   checkUpdateLinks({otherArticle, editHomepage: addUpdate(secondPath)});
   assert.throws(() => checkUpdateLinks({otherArticle, editHomepage: addUpdate(firstPath)}), {
     message: 'Corrected article: title link "/corrected/" repeats the article /corrected/',
+  });
+});
+
+test('rejects identical update details with no revision date', () => {
+  const undatedArticle = {title: 'Corrected article', updateSummary: 'Details changed.'};
+  assert.throws(() => checkUpdateLinks({
+    firstArticle: undatedArticle,
+    otherArticle: undatedArticle,
+    editHomepage: ($) => $('li time').removeAttr('datetime'),
+  }), {
+    message: 'Corrected article: title link "/corrected/" could not identify one listed article from /corrected/, /different-article/',
+  });
+});
+
+test('rejects identical update details with a blank summary', () => {
+  const article = {title: 'Corrected article', updateDate: '2026-12-15', updateSummary: ' '};
+  assert.throws(() => checkUpdateLinks({
+    firstArticle: article,
+    otherArticle: article,
+    editHomepage: ($) => $('li p').remove(),
+  }), {
+    message: 'Corrected article: title link "/corrected/" could not identify one listed article from /corrected/, /different-article/',
   });
 });
