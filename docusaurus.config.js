@@ -2,7 +2,7 @@
 
 import {createRequire} from 'node:module';
 import {themes} from 'prism-react-renderer';
-import {projectMenu, projectFooterGroup} from './src/projectCatalog.mjs';
+import {projectMenu} from './src/projectCatalog.mjs';
 
 const resolveFromConfig = createRequire(import.meta.url).resolve;
 const {github: lightCodeTheme, dracula: darkCodeTheme} = themes;
@@ -149,15 +149,14 @@ const config = {
         style: 'dark',
         links: [
           {
-            title: 'Connect',
+            title: 'Connect via',
             items: [
               { label: 'GitHub', href: 'https://github.com/SamErde' },
               { label: 'LinkedIn', href: 'https://www.linkedin.com/in/SamErde' },
-              { label: 'Bluesky', href: 'https://bsky.app/profile/samerde.day3bits.com' },
+              { label: 'BlueSky', href: 'https://bsky.app/profile/samerde.day3bits.com' },
               { label: 'RSS', href: 'https://day3bits.com/feed.xml' },
             ],
           },
-          projectFooterGroup,
         ],
         copyright: `Copyright © ${new Date().getFullYear()} Sam Erde.`,
       },

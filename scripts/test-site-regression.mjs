@@ -440,10 +440,7 @@ function checkProjects(buildEntries) {
 
 function checkProjectLinks(path) {
   const $ = readPage(path);
-  const scopes = [
-    ['Projects dropdown', 'nav.navbar .dropdown__menu a[href]'],
-    ['Projects footer', 'footer .footer__links a[href]']
-  ];
+  const scopes = [['Projects dropdown', 'nav.navbar .dropdown__menu a[href]']];
   if (path === '/') scopes.push(['homepage Projects section', 'main .homepage-projects a[href]']);
 
   for (const [label, selector] of scopes) {
@@ -456,6 +453,22 @@ function checkProjectLinks(path) {
       });
     }
   }
+}
+
+function checkFooter(path) {
+  const $ = readPage(path);
+  const footer = one($('footer.theme-layout-footer'), 'site footer');
+  const title = one(footer.find('.footer__title'), 'footer title');
+  equal(normalizeText(title.text()), 'Connect via', 'footer title');
+  const links = footer.find('a').toArray().map((link) => [normalizeText($.text([link])), link.attribs.href]);
+  equal(links, [
+    ['GitHub', 'https://github.com/SamErde'],
+    ['LinkedIn', 'https://www.linkedin.com/in/SamErde'],
+    ['BlueSky', 'https://bsky.app/profile/samerde.day3bits.com'],
+    ['RSS', site + '/feed.xml']
+  ], 'footer links');
+  const copyright = one(footer.find('.footer__links + .footer__bottom .footer__copyright'), 'footer copyright below the links');
+  assert.match(normalizeText(copyright.text()), /^Copyright © \d{4} Sam Erde\.$/);
 }
 
 async function main() {
@@ -495,7 +508,10 @@ async function main() {
   check('/ Recently Updated', () => checkRecentlyUpdated(readPage('/'), site, articles, readPage));
   check('/feed.xml', () => assert.ok(readOutput('/feed.xml').equals(readOutput('/rss.xml')), 'legacy feed differs from /rss.xml'));
   check('/projects/', () => checkProjects(buildEntries));
-  for (const path of ['/', projectLinkArticle]) check(path, () => checkProjectLinks(path));
+  for (const path of ['/', projectLinkArticle]) {
+    check(path, () => checkProjectLinks(path));
+    check(`${path} footer`, () => checkFooter(path));
+  }
   const {customFields} = await loadFreshModule(resolve(root, 'docusaurus.config.js'));
   check('Giscus configuration', () => {
     const giscus = customFields?.giscus;
