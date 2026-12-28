@@ -14,7 +14,7 @@ tags: [powershell, scripting]
 
 <!-- truncate -->
 
-**December 28, 2026 correction.** [Check your repository inventory](#getting-started-with-the-microsoft-artifact-registry) before registering MAR. [Default registration depends on the PSResourceGet version](#which-versions-support-mar).
+**December 28, 2026 update.** [Check your repository inventory](#getting-started-with-the-microsoft-artifact-registry) before registering MAR. [Default registration depends on the PSResourceGet version](#which-versions-support-mar).
 
 The PowerShell Gallery has long been the "official" public source for PowerShell modules. It is convenient, but some organizations require more strictly vetted and approved software repositories for their environments. This can be achieved by [maintaining a private repository](https://learn.microsoft.com/powershell/gallery/how-to/working-with-local-psrepositories?view=powershellget-3.x&WT.mc_id=MVP_449935) in Azure DevOps, a NuGet-based web server, or even a file share with approved modules hosted in it. With thanks likely given to the [Secure Future Initiative](https://www.microsoft.com/en-us/trust-center/security/secure-future-initiative?msockid=0fb2870f6432600e325592a465d6612b&WT.mc_id=MVP_449935), those organizations now have an option called the [Microsoft Artifact Registry (MAR)](https://mcr.microsoft.com/en-us/?WT.mc_id=MVP_449935).
 
@@ -95,7 +95,7 @@ In PSResourceGet 1.3.1, MAR still doesn't support searches by tag, command, or D
 
 ## Installing from a specific repository
 
-**December 28, 2026 correction.** The examples specify the source for each module, so the repository priority settings can stay as they are.
+**December 28, 2026 update.** The examples specify the source for each module, so the repository priority settings can stay as they are.
 
 With PSResourceGet 1.1.0 or later, the first example requests `Az.CognitiveServices` from MAR. Replace `MAR` with your verified registry name if it differs. The second requests `Az.Automation` from the PowerShell Gallery. Before using `-Repository PSGallery`, check that `Get-PSResourceRepository -Name 'PSGallery'` returns exactly one entry that's allowed by policy and uses `https://www.powershellgallery.com/api/v2` with API version `V2`. If a repository is untrusted, review the install prompt before proceeding. [Microsoft Learn on MAR support](https://learn.microsoft.com/en-us/powershell/gallery/powershellget/supported-repositories?view=powershellget-3.x#microsoft-artifact-registry-mar)
 
