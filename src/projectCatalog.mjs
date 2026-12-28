@@ -114,12 +114,3 @@ export const projectMenu = {
     ]),
   ],
 };
-
-export const projectFooterGroup = {
-  title: 'Projects',
-  items: [
-    allProjectsLink,
-    ...projects.map(projectLink),
-    {label: 'Projects I Contribute To', to: `${projectsPath}#${contributionAnchor}`},
-  ],
-};
