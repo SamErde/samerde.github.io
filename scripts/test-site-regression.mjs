@@ -460,7 +460,7 @@ function checkFooter(path) {
   const footer = one($('footer.theme-layout-footer'), 'site footer');
   const title = one(footer.find('.footer__title'), 'footer title');
   equal(normalizeText(title.text()), 'Connect via', 'footer title');
-  const links = footer.find('a').toArray().map((link) => [normalizeText($(link).text()), link.attribs.href]);
+  const links = footer.find('a').toArray().map((link) => [normalizeText($.text([link])), link.attribs.href]);
   equal(links, [
     ['GitHub', 'https://github.com/SamErde'],
     ['LinkedIn', 'https://www.linkedin.com/in/SamErde'],
