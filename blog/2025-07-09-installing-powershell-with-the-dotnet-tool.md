@@ -7,12 +7,12 @@ authors: [samerde]
 tags: [powershell, dotnet]
 last_update:
   date: '2026-12-28'
-update_summary: 'Corrected the .NET SDK channel guidance, replaced the faulty script walkthrough with manual steps, and showed how to select and verify the PowerShell tool version.'
+update_summary: 'Updated the script cleanup note and showed how to check the global tool launcher separately from the copy of PowerShell on PATH.'
 ---
 
 There are a surprising number of ways that you can install PowerShell. If you already have the .NET SDK on Windows, you can install PowerShell as a [.NET global tool](https://learn.microsoft.com/en-us/dotnet/core/tools/global-tools) for your user account without local admin rights.
 
-> **Update · December 28, 2026** — I gave two different defaults for the SDK installer in the original post. Microsoft’s installer defaults to LTS. The [manual steps](#installation) below also avoid a cleanup bug in the original script.
+> **Update · December 28, 2026** — I gave two different defaults for the SDK installer in the original post. Microsoft’s installer defaults to LTS. The [manual steps](#installation) below also avoid a cleanup bug in the original script. I’ve updated the [version checks](#which-copy-of-powershell-am-i-running) to cover both `pwsh.exe` and `pwsh.cmd`.
 
 <!-- truncate -->
 
@@ -106,7 +106,7 @@ If you skipped the earlier tool check, [list your global tools](#check-for-an-ex
 
 In the original script, finding `dotnet` skips the download and the assignment to `$DownloadPath`. The script still tries to use that path during cleanup. Finding `dotnet` also tells you nothing about whether the SDK is installed.
 
-**December 28, 2026 update.** Both revisions still contain that cleanup bug. Follow the [manual steps](#installation). When automating the download, keep it in a temporary folder created for that run and put cleanup in a `finally` block within the download branch.
+**December 28, 2026 update.** The original script still has that cleanup bug. The maintained script now uses a temporary folder for each download and cleans up its files in a `finally` block. It leaves the PowerShell package version up to your configured NuGet sources. To choose a version or stay on one LTS line, follow the [manual steps](#installation).
 
 - [Original script reference, pinned to the revision discussed here](https://github.com/SamErde/PowerShell/blob/9b1d53ee142b446b4d087d42edc86976284e7420/General/Install-PowerShellAsDotNetTool.ps1)
 - [Maintained script reference on GitHub](https://github.com/SamErde/PowerShell/blob/main/General/Install-PowerShellAsDotNetTool.ps1)
@@ -141,25 +141,32 @@ Here’s my original July 2025 screenshot looking up the LTS release two ways. I
 
 ### Which copy of PowerShell am I running?
 
-Open a new shell. Run the SDK and tool list checks again to see the installed package version. If you chose a specific `dotnet.exe` earlier or installed the SDK in your profile, set `$Dotnet` to that same full path for the list check. Then see what your usual shell resolves before changing its environment.
+Open a new shell in a trusted folder without a stray `dotnet.exe`. [Windows can search the current directory before `PATH`](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-createprocessw#parameters). If you set `DOTNET_CLI_HOME` for the installation, set it to the same full path in this shell. Repeat the [SDK](#check-the-sdk-and-runtimes) and [tool list](#check-for-an-existing-tool) checks. Use the same `$Dotnet` path as before. Note the installed PowerShell package version.
+
+Check which application comes first on `PATH` before changing the runtime settings.
 
 ```powershell
 Get-Command pwsh -All -ErrorAction SilentlyContinue
 
-$OnPath = Get-Command pwsh.exe -CommandType Application -ErrorAction SilentlyContinue |
+$OnPath = Get-Command pwsh -CommandType Application -ErrorAction SilentlyContinue |
     Select-Object -First 1 -ExpandProperty Source
+$OnPath
+```
+
+If you recognize and trust that path, check its version.
+
+```powershell
 if ($OnPath) {
-    $OnPath
     & $OnPath --version
     if ($LASTEXITCODE -ne 0) {
-        Write-Warning "The PowerShell executable on PATH exited with code $LASTEXITCODE."
+        Write-Warning "The PowerShell launcher on PATH exited with code $LASTEXITCODE."
     }
 }
 ```
 
 An MSI, WinGet, or Store installation can take precedence on `PATH`. A [PowerShell alias or function](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_command_precedence) can also take precedence when you type `pwsh`.
 
-The [PowerShell 7.6.11 global tool launcher](https://github.com/PowerShell/PowerShell/blob/92361602910a28ceb04441f0f0c158ffd07bfd81/src/Microsoft.PowerShell.GlobalTool.Shim/GlobalToolShim.cs#L34-L48) starts `dotnet` by name. If your new tool uses a profile-local SDK or a different host than the first one on `PATH`, configure a dedicated shell for that tool. Start in a folder without a stray `dotnet.exe`, since [Windows can search the current directory before `PATH`](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-createprocessw#parameters). Set `$Dotnet` to the full path you checked above and run this in that shell.
+The [PowerShell 7.6.11 global tool launcher](https://github.com/PowerShell/PowerShell/blob/92361602910a28ceb04441f0f0c158ffd07bfd81/src/Microsoft.PowerShell.GlobalTool.Shim/GlobalToolShim.cs#L34-L48) starts `dotnet` by name. If your new tool uses a profile-local SDK or a different host than the first one on `PATH`, configure a dedicated shell for that tool. Set `$Dotnet` to the full path you checked above and run this in that shell.
 
 ```powershell
 $SdkDir = Split-Path -Parent $Dotnet
@@ -170,13 +177,21 @@ Get-Command dotnet.exe -CommandType Application | Select-Object -First 1 -Expand
 
 Confirm PowerShell resolves the SDK host you checked. The `PATH` change puts that SDK first for `PATH` lookups. `DOTNET_ROOT` tells the launcher’s own .NET host where to find its runtime. An [architecture-specific .NET root](https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-environment-variables#dotnet_root-dotnet_rootx86-dotnet_root_x86-dotnet_root_x64) takes precedence if it’s already set. Point the matching variable at `$SdkDir` in that shell too, such as `$env:DOTNET_ROOT_X64 = $SdkDir` for an x64 launcher. Closing this shell restores your usual environment.
 
-Now check the global tool directly. Its launcher normally lives in `$HOME\.dotnet\tools`.
+Now check the global tool directly. The launcher can be `pwsh.exe` or `pwsh.cmd`. The .NET CLI normally puts global tools under your home folder. If you open another shell, restore the same `DOTNET_CLI_HOME` setting there too.
 
 ```powershell
-$ToolPath = Join-Path $HOME '.dotnet\tools\pwsh.exe'
-if (-not (Test-Path -LiteralPath $ToolPath -PathType Leaf)) {
-    throw "The global tool launcher was not found at $ToolPath."
+$CliHome = if ($env:DOTNET_CLI_HOME) { $env:DOTNET_CLI_HOME } else { $HOME }
+$Tools = Join-Path $CliHome '.dotnet\tools'
+$Launchers = @(
+    foreach ($Name in 'pwsh.exe', 'pwsh.cmd') {
+        $Path = Join-Path $Tools $Name
+        if (Test-Path -LiteralPath $Path -PathType Leaf) { $Path }
+    }
+)
+if ($Launchers.Count -ne 1) {
+    throw "Expected one PowerShell launcher in '$Tools'. Found $($Launchers.Count)."
 }
+$ToolPath = $Launchers[0]
 $ToolPath
 & $ToolPath --version
 if ($LASTEXITCODE -ne 0) {
@@ -184,7 +199,7 @@ if ($LASTEXITCODE -ne 0) {
 }
 ```
 
-If the full path works but `Get-Command pwsh` finds nothing, check whether `$HOME\.dotnet\tools` is on `PATH` in the shell where you want to use the tool.
+Compare the version it reports with the PowerShell package version from `dotnet tool list --global`. If the full path works but `Get-Command pwsh` finds nothing, check whether the directory in `$Tools` is on `PATH` in the shell where you want to use the tool.
 
 Here’s the global tool running in Windows Terminal in July 2025. If you don’t see a profile for it on your machine, check [Windows Terminal’s dynamic profile settings](https://learn.microsoft.com/en-us/windows/terminal/dynamic-profiles) or start the launcher directly.
 
