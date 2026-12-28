@@ -30,12 +30,34 @@ $Dotnet = Get-Command dotnet.exe -CommandType Application -ErrorAction SilentlyC
 if ($Dotnet) {
     $Dotnet
     & $Dotnet --list-sdks
+    if ($LASTEXITCODE -ne 0) {
+        throw "The SDK list failed with exit code $LASTEXITCODE."
+    }
     & $Dotnet --list-runtimes
+    if ($LASTEXITCODE -ne 0) {
+        throw "The runtime list failed with exit code $LASTEXITCODE."
+    }
     & $Dotnet --version
+    if ($LASTEXITCODE -ne 0) {
+        Write-Warning "SDK selection failed with exit code $LASTEXITCODE."
+    }
 }
 ```
 
-A runtime-only installation can provide `dotnet.exe` and return an empty SDK list. For the PowerShell 7.6 examples here, look for a .NET 10 SDK and both `Microsoft.NETCore.App` and `Microsoft.WindowsDesktop.App` 10.0.x runtimes of the same architecture. `--version` reports the SDK actually selected. If the commands succeed and show a compatible SDK and both runtimes, [skip to the tool check](#check-for-an-existing-tool). If there’s no `dotnet.exe` or you’re missing a prerequisite, continue with SDK setup.
+A runtime-only installation can provide `dotnet.exe` and return an empty SDK list. For the PowerShell 7.6 examples here, look for a .NET 10 SDK and both `Microsoft.NETCore.App` and `Microsoft.WindowsDesktop.App` 10.0.x runtimes of the same architecture. `--version` reports the SDK actually selected. If it reports a usable SDK, check for the existing tool before changing any .NET settings. If there’s no `dotnet.exe` or the SDK list is empty, [install the SDK](#install-the-sdk-for-your-account-if-needed) and return to the tool check. If the SDK list has entries but `--version` fails, check the error and SDK selection before continuing.
+
+### Check for an existing tool
+
+Use the `$Dotnet` path from the SDK check or installation to list the global tools for your account.
+
+```powershell
+& $Dotnet tool list --global
+if ($LASTEXITCODE -ne 0) {
+    throw "The global tool list failed with exit code $LASTEXITCODE."
+}
+```
+
+If `powershell` is listed, [verify that installation](#which-copy-of-powershell-am-i-running) with its existing runtime settings. For a new installation, [choose a version](#installing-lts) if you already have the required SDK and runtimes. Otherwise, install the SDK first. If you omit `--version` from an install command, the tool installer picks the latest stable package from your configured sources. Check that package’s SDK and runtime requirements before using this option.
 
 ### Install the SDK for your account if needed
 
@@ -43,11 +65,15 @@ A runtime-only installation can provide `dotnet.exe` and return an empty SDK lis
 
 Microsoft provides [`dotnet-install.ps1`](https://dot.net/v1/dotnet-install.ps1) primarily for automation. On a managed computer, follow your organization’s software installation policy.
 
-Create a new, empty temporary download folder for this attempt, separate from the SDK folder. Save the installer there and review it. If Windows blocks the downloaded file and your policy permits running it, see [Microsoft’s guidance on unblocking a reviewed script](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.utility/unblock-file). From the download folder, run the following. If you already have a newer SDK in `$HOME\.dotnet`, choose a separate user-owned `$SdkRoot` for this installation.
+Create a new, empty temporary download folder for this attempt, separate from the SDK folder. Save the installer there and review it. If Windows blocks the downloaded file and your policy permits running it, see [Microsoft’s guidance on unblocking a reviewed script](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.utility/unblock-file). From the download folder, run the following. The example installs into an unused SDK folder in your profile, so existing .NET hosts and runtimes stay in place. If the folder already exists, edit `$SdkRoot` below to point to an unused folder.
 
 ```powershell
-$SdkRoot = Join-Path $HOME '.dotnet'
-& .\dotnet-install.ps1 -Channel '10.0' -InstallDir $SdkRoot -NoPath -ErrorAction Stop
+$SdkRoot = Join-Path $HOME '.dotnet-sdk-10'
+if (Test-Path -LiteralPath $SdkRoot) {
+    throw "Choose an unused SDK folder. $SdkRoot already exists."
+}
+$SdkArchive = Join-Path $PWD.Path 'dotnet-sdk.zip'
+& .\dotnet-install.ps1 -Channel '10.0' -InstallDir $SdkRoot -ZipPath $SdkArchive -NoPath -ErrorAction Stop
 if (-not $?) {
     throw 'The SDK installer reported an error.'
 }
@@ -67,22 +93,9 @@ if ($LASTEXITCODE -ne 0) {
 }
 ```
 
-Confirm the selected SDK and both Windows runtimes before continuing. If the download, installer, or check fails, stop at that step. After the attempt, even if it failed or you cancelled it, delete only the installer or partial download from the temporary folder you created. The SDK lives separately in `$SdkRoot`.
+Confirm the selected SDK and both Windows runtimes before continuing. If the download, installer, or check fails, stop at that step. After the attempt, even if it failed or you cancelled it, delete only this attempt’s downloaded installer, `dotnet-sdk.zip`, and any partial copies in the temporary folder you created. The SDK lives separately in `$SdkRoot`.
 
-For a profile-local SDK, set `DOTNET_ROOT` to the SDK folder and add that folder to `PATH` for shells that should use it. [Microsoft’s environment variable guidance](https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-install-script#set-environment-variables) explains how to make those settings available in a new shell. If an [architecture-specific .NET root](https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-environment-variables#dotnet_root-dotnet_rootx86-dotnet_root_x86-dotnet_root_x64) is already set, check where it points since it takes precedence for matching executables. Session-only changes go away when you close the shell.
-
-### Check for an existing tool
-
-Use the `$Dotnet` path from the SDK check or installation to list the global tools for your account.
-
-```powershell
-& $Dotnet tool list --global
-if ($LASTEXITCODE -ne 0) {
-    throw "The global tool list failed with exit code $LASTEXITCODE."
-}
-```
-
-If `powershell` is listed, [verify that installation](#which-copy-of-powershell-am-i-running). For a new installation, [choose a version below](#installing-lts). The unversioned command, `dotnet tool install --global PowerShell`, asks your configured package sources for the latest stable version. Check that package’s SDK and runtime requirements if you use it.
+If you skipped the earlier tool check, [list your global tools](#check-for-an-existing-tool) now using the new `$Dotnet` path. If you already checked and PowerShell was absent, [choose a package version](#installing-lts).
 
 ## Using a Script
 
@@ -123,7 +136,9 @@ Here’s my original July 2025 screenshot looking up the LTS release two ways. I
 
 ### Which copy of PowerShell am I running?
 
-Open a new shell. If needed, make the SDK and runtime settings from above available there. The default global tool directory is `$HOME\.dotnet\tools`. Check that it’s in your user `PATH` if you want to start the tool by name. Run the SDK and tool list checks again to see the installed package version, then compare the executable on `PATH` with the global tool’s launcher.
+Open a new shell. Run the SDK and tool list checks again to see the installed package version. If you installed the SDK in your profile, set `$Dotnet` to the full path of `dotnet.exe` in that SDK folder for the list check. The default global tool directory is `$HOME\.dotnet\tools`. Check that it’s in your user `PATH` if you want to start the tool by name.
+
+If the new tool needs the runtime in the SDK folder above, set [`$env:DOTNET_ROOT`](https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-install-script#set-environment-variables) to that folder in a dedicated test shell. Keep the change in that shell so other tools can continue using their existing runtime settings. If an [architecture-specific .NET root](https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-environment-variables#dotnet_root-dotnet_rootx86-dotnet_root_x86-dotnet_root_x64) is already set, check it too since it takes precedence for matching executables. You can now compare the executable on `PATH` with the global tool’s launcher.
 
 ```powershell
 Get-Command pwsh -All -ErrorAction SilentlyContinue
@@ -157,7 +172,16 @@ Here’s the global tool running in Windows Terminal in July 2025. If you don’
 
 ### Updates and compatibility
 
-Manage the global tool with [`dotnet tool update`](https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-tool-update). To stay on 7.6, use `dotnet tool update --global PowerShell --version '7.6.*'` and verify the resulting version. [`dotnet tool uninstall --global PowerShell`](https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-tool-uninstall) removes the global tool and leaves the SDK in place.
+Manage the global tool with [`dotnet tool update`](https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-tool-update). If your existing tool is on 7.6 and you want to stay on that line, use the same `$Dotnet` path and the following command. Then [verify the resulting version](#which-copy-of-powershell-am-i-running).
+
+```powershell
+& $Dotnet tool update --global PowerShell --version '7.6.*'
+if ($LASTEXITCODE -ne 0) {
+    throw "PowerShell update failed with exit code $LASTEXITCODE."
+}
+```
+
+You can also [uninstall the global tool](https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-tool-uninstall) and keep the SDK.
 
 The original post made broad claims about remoting, modules, and GUI support. Check the [remoting prerequisites](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_remote_requirements) and the requirements of the specific module and version you use.
 
