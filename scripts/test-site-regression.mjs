@@ -18,12 +18,22 @@ import {imageSize} from 'image-size';
 import sax from 'sax';
 import baseline from './published-site-baseline.json' with {type: 'json'};
 import {findLocalFile, readLocalFile} from './site-regression-files.mjs';
+import {checkRecentlyUpdated} from './site-regression-recent-updates.mjs';
 
 const site = 'https://day3bits.com';
 const historicalArticles = new Map(Object.entries(baseline.articles).map(([route, date]) =>
   [new URL(route, site).pathname, {date, feedId: site + route}],
 ));
-const projectPaths = ['/DLLPickle/', '/TheCleaners/', '/PSPreworkout/'];
+const hostedProjects = [
+  ['DLLPickle', '/DLLPickle/'],
+  ['TheCleaners', '/TheCleaners/'],
+  ['PSPreworkout', '/PSPreworkout/']
+];
+const expectedProjectLinks = [
+  ...hostedProjects.map(([name, path]) => [name, site + path]),
+  ['Personas', 'https://marketplace.visualstudio.com/items?itemName=SamErde.personas']
+];
+const projectLinkArticle = '/2026-03-18-new-microsoft-graph-sovereign-cloud-partner-environments/';
 const imageExtensions = new Set(['.avif', '.gif', '.jpeg', '.jpg', '.png', '.svg', '.webp']);
 const rssFormat = {
   path: '/rss.xml',
@@ -175,11 +185,14 @@ async function readArticles() {
     const permalink = `${slug.replace(/\/+$/, '')}/`;
     const path = pagePath(permalink, '/');
     const date = typeof frontMatter.date === 'string' ? `${frontMatter.date}Z` : frontMatter.date;
+    const updateDate = frontMatter.last_update?.date;
     const article = {
       title: frontMatter.title ?? contentTitle ?? inferred.text,
       description: frontMatter.description,
       date: date ?? inferred.date,
       unlisted: frontMatter.unlisted,
+      updateDate: updateDate instanceof Date ? updateDate.toJSON()?.slice(0, 10) : updateDate,
+      updateSummary: typeof frontMatter.update_summary === 'string' ? frontMatter.update_summary : undefined,
       // The current generator normalizes public routes, but structured data
       // still uses the source permalink, which can omit the trailing slash.
       schemaUrl: site + slug,
@@ -411,7 +424,7 @@ function checkProjects(buildEntries) {
   const $ = readPage('/projects/');
   const directories = buildEntries.map((entry) => entry.toLowerCase());
   const linkGroups = [['nav.navbar', $('nav.navbar a[href]')], ['main', $('main a[href]')]];
-  for (const path of projectPaths) {
+  for (const [, path] of hostedProjects) {
     const caseKey = path.slice(1, -1).toLowerCase();
     assert.ok(!directories.includes(caseKey), `separately hosted route ${path} is in the blog build`);
     for (const [scope, anchors] of linkGroups) {
@@ -421,6 +434,26 @@ function checkProjects(buildEntries) {
       );
       assert.ok(destinations.length, `missing ${scope} project link to ${path}`);
       for (const url of destinations) equal(url.href, site + path, `${scope} project URL`);
+    }
+  }
+}
+
+function checkProjectLinks(path) {
+  const $ = readPage(path);
+  const scopes = [
+    ['Projects dropdown', 'nav.navbar .dropdown__menu a[href]'],
+    ['Projects footer', 'footer .footer__links a[href]']
+  ];
+  if (path === '/') scopes.push(['homepage Projects section', 'main .homepage-projects a[href]']);
+
+  for (const [label, selector] of scopes) {
+    const links = $(selector).toArray();
+    for (const [name, expected] of expectedProjectLinks) {
+      check(`${path} ${label}`, () => {
+        const matching = links.filter((link) => normalizeText($.text([link])) === name);
+        const destinations = matching.map((link) => URL.parse(link.attribs.href, site + path)?.href);
+        equal(destinations, [expected], `${name} destination`);
+      });
     }
   }
 }
@@ -459,8 +492,10 @@ async function main() {
       }
     }
   }
+  check('/ Recently Updated', () => checkRecentlyUpdated(readPage('/'), site, articles, readPage));
   check('/feed.xml', () => assert.ok(readOutput('/feed.xml').equals(readOutput('/rss.xml')), 'legacy feed differs from /rss.xml'));
   check('/projects/', () => checkProjects(buildEntries));
+  for (const path of ['/', projectLinkArticle]) check(path, () => checkProjectLinks(path));
   const {customFields} = await loadFreshModule(resolve(root, 'docusaurus.config.js'));
   check('Giscus configuration', () => {
     const giscus = customFields?.giscus;
