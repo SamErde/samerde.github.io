@@ -102,6 +102,7 @@ function checkUpdateLinks({
   body = heading,
   outsideBody = '',
   outsideArticle = '',
+  base = '',
   showUpdates = true,
   otherArticle = {title: 'Different article'},
 } = {}) {
@@ -114,7 +115,7 @@ function checkUpdateLinks({
       <p>${summary}</p>
     </li></ul>
   </section>`;
-  const homepage = load(`<main>${showUpdates ? updates : ''}</main>`);
+  const homepage = load(`${base}<main>${showUpdates ? updates : ''}</main>`);
   const articles = new Map([
     [firstPath, {title: 'Corrected article', updateDate: '2026-12-15', updateSummary: 'Details changed.'}],
     [secondPath, otherArticle],
@@ -210,5 +211,32 @@ test('uses the revision date to distinguish articles with the same title and sum
   checkUpdateLinks({otherArticle});
   assert.throws(() => checkUpdateLinks({otherArticle, titleHref: secondPath}), {
     message: 'Corrected article: title link "/different-article/" must open /corrected/ at the beginning',
+  });
+});
+
+test('checks a literal percent-encoded ID before the decoded ID', () => {
+  const link = firstPath + '#%64etails';
+  checkUpdateLinks({link, body: heading + '<h3 id="%64etails">Literal heading</h3>'});
+  assert.throws(() => checkUpdateLinks({link, body: heading + '<p id="%64etails">Literal target</p>'}), {
+    message: 'Corrected article: section link "/corrected/#%64etails" points to a non-heading element in /corrected/',
+  });
+});
+
+test('rejects an encoded section link intercepted by a legacy named anchor', () => {
+  assert.throws(() => checkUpdateLinks({
+    link: firstPath + '#%64etails',
+    body: heading + '<a name="%64etails">Legacy target</a>',
+  }), {
+    message: 'Corrected article: section link "/corrected/#%64etails" points to a named anchor instead of an ID in /corrected/',
+  });
+});
+
+test('resolves Recently Updated links against the homepage base URL', () => {
+  const base = '<head><base href="https://example.org/"></head>';
+  assert.throws(() => checkUpdateLinks({base}), {
+    message: 'Corrected article: title link "/corrected/" must open /corrected/ at the beginning',
+  });
+  assert.throws(() => checkUpdateLinks({base, titleHref: site + firstPath}), {
+    message: 'Corrected article: section link "/corrected/#details" must point to the same article at /corrected/',
   });
 });
