@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import {fileURLToPath} from 'node:url';
 import {load} from 'cheerio';
+import {readLocalFile} from './site-regression-files.mjs';
 import {checkRecentlyUpdated} from './site-regression-recent-updates.mjs';
 import {addEditorialMetadata} from '../src/blogEditorialMetadata.mjs';
 import blogRecentUpdates from '../src/plugins/blogRecentUpdates.mjs';
@@ -93,49 +95,70 @@ const site = 'https://day3bits.com';
 const firstPath = '/corrected/';
 const secondPath = '/different-article/';
 const sectionLink = `${firstPath}#details`;
-const articleHtml = `<article>
-  <header></header>
-  <div id="__blog-post-container" class="markdown"><h2 id="details">Details</h2></div>
-</article>`;
+const fixtureDir = fileURLToPath(new URL('./fixtures/', import.meta.url));
+const homepageFixture = readLocalFile(fixtureDir, 'recently-updated-homepage.html', 'missing homepage fixture');
+const articleFixture = readLocalFile(fixtureDir, 'recently-updated-article.html', 'missing article fixture');
+
+function loadArticleFixture(variants) {
+  const $ = load(articleFixture);
+  for (const node of $('[data-variant]')) {
+    const element = $(node);
+    if (!variants.includes(element.attr('data-variant'))) {
+      element.remove();
+      continue;
+    }
+    const id = element.attr('data-target-id');
+    const name = element.attr('data-target-name');
+    if (id) element.attr('id', id);
+    if (name) element.attr('name', name);
+  }
+  return $;
+}
 
 function checkUpdateLinks({
   titleHref = firstPath,
   link = sectionLink,
   baseHref,
   showUpdates = true,
+  titleOutsideLink = false,
+  secondTitleHref,
+  articleVariants = ['heading'],
   firstArticle = {title: 'Corrected article', updateDate: '2026-12-15', updateSummary: 'Details changed.'},
   otherArticle = {title: 'Different article'},
-  editHomepage = () => {},
-  editArticle = () => {},
+  editHomepage,
+  editArticle,
 } = {}) {
-  const homepage = load(`<main>
-    <section class="homepage-updates" aria-labelledby="recently-updated">
-      <h2 id="recently-updated">Recently Updated</h2>
-      <ul class="homepage-updates-list"><li>
-        <time datetime="2026-12-15">Dec 15, 2026</time>
-        <h3><a>Corrected article</a></h3>
-        <p>Details changed.</p>
-      </li></ul>
-    </section>
-  </main>`);
+  const homepage = load(homepageFixture);
   if (!showUpdates) homepage('.homepage-updates').remove();
-  if (baseHref) homepage('head').append(homepage('<base>').attr('href', baseHref));
-  homepage('h3 a').attr('href', titleHref);
-  if (link !== null) {
-    const summaryLink = homepage('<a>').attr('href', link).text('Details');
-    homepage('li p').empty().append(summaryLink).append(' changed.');
-  }
-  editHomepage(homepage);
+  if (baseHref) homepage('head base').attr('href', baseHref);
+  else homepage('head base').remove();
 
-  const article = load(articleHtml);
-  editArticle(article);
+  const rows = homepage('.homepage-updates li');
+  const firstRow = rows.first();
+  const titleLink = firstRow.find('h3 a').attr('href', titleHref);
+  if (titleOutsideLink) titleLink.empty().attr('aria-label', 'Open article');
+  else firstRow.find('h3 span').remove();
+  if (link === null) firstRow.find('p').text('Details changed.');
+  else firstRow.find('p a').attr('href', link);
+
+  const secondRow = rows.eq(1);
+  if (secondTitleHref) {
+    secondRow.find('h3 a').attr('href', secondTitleHref);
+    secondRow.find('p a').attr('href', secondTitleHref + '#details');
+  } else {
+    secondRow.remove();
+  }
+  editHomepage?.(homepage);
+
+  const article = loadArticleFixture(articleVariants);
+  editArticle?.(article);
   const articles = new Map([
     [firstPath, firstArticle],
     [secondPath, otherArticle],
   ]);
   const pages = new Map([
     [firstPath, article],
-    [secondPath, load(articleHtml)],
+    [secondPath, loadArticleFixture(['heading'])],
   ]);
   checkRecentlyUpdated(homepage, site, articles, (path) => pages.get(path));
 }
@@ -171,23 +194,19 @@ test('rejects a Recently Updated section link to a different published article',
 });
 
 test('rejects a repeated section ID even when the duplicate is outside the article', () => {
-  assert.throws(() => checkUpdateLinks({
-    editArticle: ($) => $('body').append($('<footer>').attr('id', 'details').text('Footer')),
-  }), {
+  assert.throws(() => checkUpdateLinks({articleVariants: ['heading', 'duplicate']}), {
     message: 'Corrected article: section link "/corrected/#details" must match one ID "details" in /corrected/, found 2',
   });
 });
 
 test('rejects a unique section heading ID outside the article body', () => {
-  assert.throws(() => checkUpdateLinks({editArticle: ($) => $('article header').append($('#details'))}), {
+  assert.throws(() => checkUpdateLinks({articleVariants: ['outside-body']}), {
     message: 'Corrected article: section link "/corrected/#details" points to an ID outside the article body at /corrected/',
   });
 });
 
 test('rejects a unique section ID on a non-heading element', () => {
-  assert.throws(() => checkUpdateLinks({
-    editArticle: ($) => $('#details').replaceWith($('<p>').attr('id', 'details').text('Details')),
-  }), {
+  assert.throws(() => checkUpdateLinks({articleVariants: ['non-heading']}), {
     message: 'Corrected article: section link "/corrected/#details" points to a non-heading element in /corrected/',
   });
 });
@@ -216,12 +235,7 @@ test('uses the source summary to distinguish articles with the same title', () =
 });
 
 test('rejects a Recently Updated heading whose title text is outside the link', () => {
-  assert.throws(() => checkUpdateLinks({
-    editHomepage: ($) => {
-      $('h3 a').empty().attr('aria-label', 'Open article');
-      $('h3').prepend($('<span>').text('Corrected article'));
-    },
-  }), {
+  assert.throws(() => checkUpdateLinks({titleOutsideLink: true}), {
     message: 'Corrected article: title link "/corrected/" must contain the article title',
   });
 });
@@ -238,11 +252,11 @@ test('checks a literal percent-encoded ID before the decoded ID', () => {
   const link = firstPath + '#%64etails';
   checkUpdateLinks({
     link,
-    editArticle: ($) => $('#details').after($('<h3>').attr('id', '%64etails').text('Literal heading')),
+    articleVariants: ['heading', 'literal-heading'],
   });
   assert.throws(() => checkUpdateLinks({
     link,
-    editArticle: ($) => $('#details').after($('<p>').attr('id', '%64etails').text('Literal target')),
+    articleVariants: ['heading', 'literal-target'],
   }), {
     message: 'Corrected article: section link "/corrected/#%64etails" points to a non-heading element in /corrected/',
   });
@@ -251,7 +265,7 @@ test('checks a literal percent-encoded ID before the decoded ID', () => {
 test('rejects an encoded section link intercepted by a legacy named anchor', () => {
   assert.throws(() => checkUpdateLinks({
     link: firstPath + '#%64etails',
-    editArticle: ($) => $('#details').after($('<a>').attr('name', '%64etails').text('Legacy target')),
+    articleVariants: ['heading', 'literal-name'],
   }), {
     message: 'Corrected article: section link "/corrected/#%64etails" points to a named anchor instead of an ID in /corrected/',
   });
@@ -269,15 +283,8 @@ test('resolves Recently Updated links against the homepage base URL', () => {
 
 test('allows identical update details for different published articles', () => {
   const otherArticle = {title: 'Corrected article', updateDate: '2026-12-15', updateSummary: 'Details changed.'};
-  const addUpdate = (path) => ($) => {
-    const list = $('.homepage-updates ul');
-    const row = list.children('li').first().clone();
-    row.find('h3 a').attr('href', path);
-    row.find('p a').attr('href', path + '#details');
-    list.append(row);
-  };
-  checkUpdateLinks({otherArticle, editHomepage: addUpdate(secondPath)});
-  assert.throws(() => checkUpdateLinks({otherArticle, editHomepage: addUpdate(firstPath)}), {
+  checkUpdateLinks({otherArticle, secondTitleHref: secondPath});
+  assert.throws(() => checkUpdateLinks({otherArticle, secondTitleHref: firstPath}), {
     message: 'Corrected article: title link "/corrected/" repeats the article /corrected/',
   });
 });
