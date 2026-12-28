@@ -141,6 +141,8 @@ Here’s my original July 2025 screenshot looking up the LTS release two ways. I
 
 ### Which copy of PowerShell am I running?
 
+**December 28, 2026 update.** My earlier check looked only for `pwsh.exe` under `$HOME`. It could miss a `pwsh.cmd` launcher or a tool installed under a different `DOTNET_CLI_HOME`.
+
 Open a new shell in a trusted folder without a stray `dotnet.exe`. [Windows can search the current directory before `PATH`](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-createprocessw#parameters). If you set `DOTNET_CLI_HOME` for the installation, set it to the same full path in this shell. Repeat the [SDK](#check-the-sdk-and-runtimes) and [tool list](#check-for-an-existing-tool) checks. Use the same `$Dotnet` path as before. Note the installed PowerShell package version.
 
 Check which application comes first on `PATH` before changing the runtime settings.
