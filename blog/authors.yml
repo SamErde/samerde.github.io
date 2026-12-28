@@ -1,6 +1,6 @@
 samerde:
   name: Sam Erde
-  description: A Microsoft MVP sharing what he learns about PowerShell, Microsoft 365, security, and GitHub.
+  description: A Microsoft MVP focused on PowerShell, Microsoft 365, security, and GitHub.
   url: https://day3bits.com/about/
   image_url: https://github.com/SamErde.png
   page: true
