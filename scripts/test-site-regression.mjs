@@ -446,7 +446,7 @@ function checkProjectLinks(path) {
     const links = $(selector).toArray();
     for (const [name, expected] of expectedProjectLinks) {
       check(`${path} ${label}`, () => {
-        const matching = links.filter((link) => normalizeText($(link).text()) === name);
+        const matching = links.filter((link) => normalizeText($.text([link])) === name);
         const destinations = matching.map((link) => URL.parse(link.attribs.href, site + path)?.href);
         equal(destinations, [expected], `${name} destination`);
       });
