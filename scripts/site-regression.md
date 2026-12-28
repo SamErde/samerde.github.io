@@ -1,8 +1,8 @@
-# Local production site regression checks
+# Production site regression checks
 
 Use Node 24 and npm 12.2.0. To install the workflow's verified npm version, run `RUNNER_TEMP=/path/to/writable-directory bash scripts/install-ci-npm.sh` from the blog checkout. The setup script uses npm's configured global installation prefix.
 
-Run these commands from the blog checkout.
+CI and GitHub Pages each run the commands below. A failed check stops that workflow before artifact upload. In the Pages workflow, it also prevents deployment. To reproduce the checks locally, run these commands from the blog checkout.
 
 ```sh
 npm ci

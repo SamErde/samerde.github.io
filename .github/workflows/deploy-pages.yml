@@ -49,8 +49,14 @@ jobs:
       - name: Test TheCleaners URL canonicalization
         run: npm run test:url-case
 
+      - name: Test Recently Updated
+        run: npm run test:recent-updates
+
       - name: Build site
         run: npm run build
+
+      - name: Check production site
+        run: npm run test:site-regression
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
