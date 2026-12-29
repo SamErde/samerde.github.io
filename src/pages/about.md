@@ -24,7 +24,7 @@ import Head from '@docusaurus/Head';
 
 # About Sam Erde
 
-👋🏼 Hi! I’m Sam Erde, a Microsoft 365 security consultant, PowerShell developer, and Microsoft MVP. I write about identity, security, and the things I learn as often as possible.
+👋🏼 Hi! I’m Sam Erde, a Microsoft 365 security consultant, PowerShell developer, and [Microsoft MVP](https://mvp.microsoft.com/en-US/mvp/profile/d6fd6168-805b-49c5-801b-fbe6d20db428). I write about identity, security, and the things I learn as often as possible.
 
 ## What I Do
 
