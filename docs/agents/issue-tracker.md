@@ -1,25 +1,35 @@
 # Issue tracker: GitHub
 
 Blog issues and specs live in the private GitHub repository configured by
-`BLOG_ISSUE_REPO`. Set that variable from the Blog environment's start skill
-in the same shell as the tracker commands. Before using the tracker, verify
-that it is private and has Issues enabled:
+`BLOG_ISSUE_REPO`. In Codex Cloud, use the value configured in the Blog
+environment. If Cloud is unavailable, export the variable in your local shell
+before starting Codex from that shell or running tracker commands directly:
+
+```bash
+export BLOG_ISSUE_REPO='OWNER/REPO'
+```
+
+Replace `OWNER/REPO` with your private tracker. Keep the actual value in your
+local shell configuration or session. Before using the tracker, verify that
+it is private and has Issues enabled:
 
 ```bash
 gh repo view "${BLOG_ISSUE_REPO:?Set BLOG_ISSUE_REPO to the private tracker}" \
   --json isPrivate,hasIssuesEnabled --jq '.isPrivate and .hasIssuesEnabled'
 ```
 
-Proceed only if the check returns `true`. Each example explicitly targets
-that repository. Resolve bare issue numbers there. If configuration or
-access is missing, stop and ask for the private tracker before continuing.
+Run tracker commands only if the check returns `true`. Each example explicitly
+targets that repository. Resolve bare issue numbers there. If a tracker operation
+is needed, ask for any missing configuration or access before running it.
 
 ## Blog workflow
 
-Continue to file blog pull requests in `SamErde/samerde.github.io`. Keep private
-ticket URLs, numbers, titles, and contents out of public pull requests, commit
-messages, and published content. When a cross-reference is useful, add the
-public pull request URL to the private issue.
+File blog pull requests in `SamErde/samerde.github.io`. Tracking issues are
+recommended when they help with planning, coordination, or follow-up. You can
+open a pull request directly and provide the context in its description. Keep
+private ticket URLs, numbers, titles, and contents out of public pull requests,
+commit messages, and published content. When a cross-reference is useful, add
+the public pull request URL to the private issue.
 
 ## Conventions
 
