@@ -2,7 +2,10 @@
 
 ## Issue tracker
 
-Track blog work in the private GitHub Issues tracker configured by the Blog environment. See `docs/agents/issue-tracker.md`.
+Tracking issues are recommended for blog work that benefits from planning,
+coordination, or follow-up. Blog PRs may proceed without a tracking issue. When
+tracking work, use the private GitHub Issues tracker configured by the Blog
+environment. See `docs/agents/issue-tracker.md`.
 
 ## Triage labels
 
