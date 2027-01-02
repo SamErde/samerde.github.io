@@ -16,7 +16,7 @@ I put this list together in March 2024. For the latest list, open [Microsoft’s
 
 <!-- truncate -->
 
-During the first quarter of 2024, Microsoft [announced some unfortunate changes to the developer program](https://devblogs.microsoft.com/microsoft365dev/stay-ahead-of-the-game-with-the-latest-updates-to-the-microsoft-365-developer-program/). At the time, I wanted to answer a question that came up often: Which service plans did the developer subscription list? Microsoft Defender for Endpoint wasn't listed for this subscription in March 2024. The announcement states:
+During the first quarter of 2024, Microsoft [announced changes to the developer program](https://devblogs.microsoft.com/microsoft365dev/stay-ahead-of-the-game-with-the-latest-updates-to-the-microsoft-365-developer-program/) that narrowed access to developer subscriptions. At the time, I wanted to answer a question that came up often: Which service plans did the developer subscription list? Microsoft Defender for Endpoint wasn't listed for this subscription in March 2024. The announcement states:
 
 > **Updated service plans**. The Microsoft 365 developer subscription now includes service plans that were previously missing. For a complete list of the service plans that are included, see [Product names and service plan identifiers for licensing](https://learn.microsoft.com/en-us/entra/identity/users/licensing-service-plan-reference?source=devblogs).
 
