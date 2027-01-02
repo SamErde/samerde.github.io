@@ -3,7 +3,7 @@ image: '/assets/img/banners/ken-suarez-4IxPVkFGJGI-unsplash.jpg'
 thumbnail_image: '/assets/img/thumbnails/ken-suarez-4IxPVkFGJGI-unsplash.jpg'
 social_image: '/assets/img/social/M365-E5-Developer-SKU.png'
 title: 'Services Included with Microsoft 365 E5 Developer Subscriptions'
-description: 'What is currently included when you sign up for a Microsoft 365 E5 developer subscription?'
+description: 'A March 2024 snapshot of the service plans listed for Microsoft 365 E5 Developer subscriptions, with a link to Microsoft’s current reference.'
 slug: '/2024-03-21-services-included-in-microsoft-365-e5-developer-plan/'
 date: '2024-03-21'
 authors: [samerde]
@@ -12,13 +12,15 @@ tags: [microsoft-365]
 
 Welcome back! Here's a quick hit that falls into the "make notes and share them" category.
 
+I put this list together in March 2024. For the latest list, open [Microsoft’s licensing reference](https://learn.microsoft.com/en-us/entra/identity/users/licensing-service-plan-reference) and search for `DEVELOPERPACK_E5`.
+
 <!-- truncate -->
 
-During the first quarter of 2024, Microsoft [announced some unfortunate changes to the developer program](https://devblogs.microsoft.com/microsoft365dev/stay-ahead-of-the-game-with-the-latest-updates-to-the-microsoft-365-developer-program/). There have been many posts about how far fewer people will have access to this amazing learning and developing resource. I won't dive into that again in this post. For now, I wanted to create an easy reference for one other question that often comes up: "if it's E5, but not all services are actually included, which ones *are*?" (Spoiler: Microsoft Defender for Endpoint is still excluded.) The announcement states:
+During the first quarter of 2024, Microsoft [announced changes to the developer program](https://devblogs.microsoft.com/microsoft365dev/stay-ahead-of-the-game-with-the-latest-updates-to-the-microsoft-365-developer-program/) that narrowed access to developer subscriptions. At the time, I wanted to answer a question that came up often: Which service plans did the developer subscription list? Microsoft Defender for Endpoint wasn't listed for this subscription in March 2024. The announcement states:
 
 > **Updated service plans**. The Microsoft 365 developer subscription now includes service plans that were previously missing. For a complete list of the service plans that are included, see [Product names and service plan identifiers for licensing](https://learn.microsoft.com/en-us/entra/identity/users/licensing-service-plan-reference?source=devblogs).
 
-If you've ever visited that page, you know how hard it is to read! This seems like a great opportunity for a GitHub action to scrape and remodel the table. For now, here's a quick copy/paste of the friendly names for all service plans included with the DEVELOPERPACK_E5 SKU.
+Here are the service plan names I recorded for `DEVELOPERPACK_E5` in March 2024. A plan name in Microsoft's reference doesn't tell you which services your specific tenant can use.
 
 ```text
 Avatars for Teams
