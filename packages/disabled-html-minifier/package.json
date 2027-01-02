@@ -1,0 +1,7 @@
+{
+  "name": "day3bits-disabled-html-minifier",
+  "version": "1.0.0",
+  "private": true,
+  "type": "commonjs",
+  "exports": "./index.cjs"
+}
