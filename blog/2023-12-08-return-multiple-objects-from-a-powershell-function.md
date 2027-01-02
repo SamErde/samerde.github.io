@@ -8,6 +8,9 @@ slug: '/2023-12-08-return-multiple-objects-from-a-powershell-function/'
 date: '2023-12-08'
 authors: [samerde]
 tags: [powershell, pki]
+last_update:
+  date: '2027-01-01'
+update_summary: 'Showed how to verify that Get-Food returns three grouped arrays even though the console display looks like one list.'
 ---
 
 One of the things that makes PowerShell so fun is the endless opportunities to learn new and better ways to do things. We all began learning it by trying out useful cmdlets and following tutorials to write basic functions. However, nothing sinks in as well as when we work on a project with specific goals that stretch our PowerShell knowledge.
@@ -39,9 +42,9 @@ This function doesn't do anything other than return three arrays, but you get th
 :::
 
 
-…but there's a problem! If you run this code, you’ll notice something that could be an issue: the objects that are returned in `$Food` look like an ambiguous list.
+…but there's a problem! Type `$Food` at the prompt and the results look like an ambiguous list.
 
-```powershell
+```text
 Apple
 Orange
 Peach
@@ -54,9 +57,22 @@ Turnip
 Radish
 ```
 
-The array names are gone, so if you want to reference a specific type of food from the results, you have to find a creative way to get it. What if you need to enumerate the TreeFruit array, and then enumerate the RootVegetable array later in a different function?
+That looks like one long grocery list, doesn't it? Let's take a closer look.
 
-We can try using `imatch` to find arrays that might contain words we know:
+```powershell
+$Food.Count
+$Food[0]
+```
+
+`$Food.Count` gives us `3`. Why? The commas in the return statement put the three arrays into an outer array. PowerShell enumerates that outer array as the function writes its results, so each item in `$Food` is still an array. `$Food[0]` gives us all three kinds of tree fruit (Apple, Orange, and Peach).
+
+**January 1, 2027 update.** I added the count and index check to show that the console display hides the grouping.
+
+**Tested with** PowerShell 7.6.11 on Debian 13 (x64) for the first `Get-Food` example, its display, count, and index check.
+
+The groups are still there, but the variable names didn't come along for the ride. What if you need to enumerate the `TreeFruit` array now and the `RootVegetable` array later in a different function?
+
+We can try using `-imatch` to find arrays that might contain words we know:
 
 ```powershell
 $TreeFruit = $Food -imatch "Apple"
@@ -64,9 +80,9 @@ $Squash = $Food -imatch "Squash"
 $RootVegetable = $Food -imatch "Turnip"
 ```
 
-This isn't very friendly code and also depends on you knowing one of the values, which defeats the whole point to begin with.
+Each match is still wrapped in an outer array, so `$TreeFruit[0]` is the tree-fruit array here. This isn't very friendly code and also depends on you knowing one of the values, which defeats the whole point to begin with.
 
-We could try rebuilding the arrays by referencing the index of each object returned:
+We could also retrieve each array by its index.
 
 ```powershell
 $TreeFruit = $Food[0]
@@ -103,9 +119,9 @@ function Get-Food {
 $Results = Get-Food
 ```
 
-This is especially useful because of the easy way you can reference the values of hash tables by their key names:
+This is especially useful because of the easy way you can reference the values of hash tables by their key names. Here's what that looks like at the prompt:
 
-```powershell
+```text
 > $Results['TreeFruit']
 Apple
 Orange
@@ -140,24 +156,29 @@ Write-Output @"
 
 Which gives you this:
 
-```powershell
-Tree Fruit:
-Apple, Orange, Peach
+```text
+  Tree Fruit:
+  Apple, Orange, Peach
 
-Squash:
-Pumpkin, Acorn Squash, Winter Squash
+  Squash:
+  Pumpkin, Acorn Squash, Winter Squash
 
-Root Vegetables:
-Potato, Sweet Potato, Turnip, Radish
+  Root Vegetables:
+  Potato, Sweet Potato, Turnip, Radish
 ```
 
-I like it! Let's get back to <a href="https://github.com/trimarcjake/locksmith" target="_blank" rel="noopener noreferrer">Locksmith</a> so you can see it put to practical use. My goal was to call a number of scans from a private function and then return the results of each scan back to the <a href="https://github.com/TrimarcJake/Locksmith/blob/2d54c5b1171f4a8c392e0b21a3a00eb7dd258149/Public/Invoke-Locksmith.ps1#L191" target="_blank" rel="noopener noreferrer">main function</a>. We needed to be able to reliably reference each result as a named array for the next steps.
+I like it! Let's get back to <a href="https://github.com/trimarcjake/locksmith" target="_blank" rel="noopener noreferrer">Locksmith</a> so you can see it put to practical use. My goal was to call a number of scans from a private function and then return the results of each scan back to the main function. We needed to be able to reliably reference each result as a named array for the next steps.
+
+These are historical excerpts from inside the module. They depend on Locksmith's scan helpers and the Active Directory Certificate Services (AD CS) objects and other inputs prepared by the module. Here's how `Invoke-Locksmith` called the private function:
 
 ```powershell
 $Results = Invoke-Scans -Scans $Scans
 ```
 
-The <a href="https://github.com/TrimarcJake/Locksmith/blob/main/Private/Invoke-Scans.ps1" target="_blank" rel="noopener noreferrer">Invoke-Scans</a> function does its work and then returns the results with the following:
+- [Version discussed](https://github.com/jakehildreth/Locksmith/blob/2d54c5b1171f4a8c392e0b21a3a00eb7dd258149/Public/Invoke-Locksmith.ps1#L189-L202)
+- [Latest maintained version](https://github.com/jakehildreth/Locksmith/blob/main/Public/Invoke-Locksmith.ps1)
+
+The private `Invoke-Scans` function runs the selected checks and returns a hash table when there are findings. This condensed excerpt skips the scan selection, the other checks, the combined array, and the early exit when there are no findings.
 
 ```powershell
 # Start Condensed Example
@@ -168,7 +189,7 @@ The <a href="https://github.com/TrimarcJake/Locksmith/blob/main/Private/Invoke-S
 
 # Later, at the end of the function:
 # Return a hash table of array names (keys) and arrays (values)
-@{
+Return @{
     AllIssues = $AllIssues
     AuditingIssues = $AuditingIssues
     ESC1 = $ESC1
@@ -181,7 +202,12 @@ The <a href="https://github.com/TrimarcJake/Locksmith/blob/main/Private/Invoke-S
 }
 ```
 
-Back in the main <a href="https://github.com/TrimarcJake/Locksmith/blob/2d54c5b1171f4a8c392e0b21a3a00eb7dd258149/Public/Invoke-Locksmith.ps1#L192" target="_blank" rel="noopener noreferrer">Invoke-Locksmith function</a>, we can now work with these results much more easily. As noted above, hash table values can be pulled by referencing their key name, like `$Results['ESC1']`, which will return all findings in the `$ESC1` array.
+- [Full script for this example](https://github.com/jakehildreth/Locksmith/blob/2d54c5b1171f4a8c392e0b21a3a00eb7dd258149/Private/Invoke-Scans.ps1)
+- [Latest maintained version](https://github.com/jakehildreth/Locksmith/blob/main/Private/Invoke-Scans.ps1)
+
+The maintained `Invoke-Locksmith` passes scan inputs explicitly to `Invoke-Scans` through a splatted parameter table. The maintained functions handle more checks and still use named result keys.
+
+Back in the original `Invoke-Locksmith` function, we can now work with these results much more easily. As noted above, hash table values can be pulled by referencing their key name, like `$Results['ESC1']`, which will return all findings in the `$ESC1` array.
 
 Alternatively, we can save them as new variables in the main function, making things even easier for repeated use.
 
